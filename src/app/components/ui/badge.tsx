@@ -1,19 +1,56 @@
 import React from 'react';
 
-type BadgeVariant = 'heritage' | 'gold' | 'success' | 'warning' | 'danger' | 'neutral' | 'info';
+/**
+ * Badge tones. Every tone is heritage, gold, cream or border composited over
+ * cream — the palette never widens to a fifth hue, so "danger" reads as deep
+ * heritage and "positive" reads as gold rather than red/green.
+ */
+type Tone = 'heritage' | 'gold' | 'outline' | 'solid' | 'quiet';
 
-export function Badge({ children, variant='neutral', className='' }: { children: React.ReactNode; variant?: BadgeVariant; className?: string }) {
-  const map: Record<BadgeVariant,string> = {
-    heritage: 'bg-[#FBEAF0] text-[#6B1029] border-[#E7B0C0]',
-    gold: 'bg-[#FDF6DF] text-[#7A5F10] border-[#E7D39A]',
-    success: 'bg-[#E4F2E8] text-[#2F5A3D] border-[#B8D9C2]',
-    warning: 'bg-[#FDF3E0] text-[#8A5A12] border-[#E7D39A]',
-    danger: 'bg-[#FDE8EA] text-[#7A1E2E] border-[#F0A8B0]',
-    info: 'bg-[#E8F0F9] text-[#2F4A6D] border-[#B9C9E2]',
-    neutral: 'bg-[#FBF6F1] text-[#7A5E52] border-[#E7D2C0]',
-  };
+const TONES: Record<Tone, React.CSSProperties> = {
+  heritage: {
+    background: 'var(--ink-08)',
+    color: 'var(--heritage)',
+    borderColor: 'var(--ink-20)',
+  },
+  gold: {
+    background: 'var(--gold-12)',
+    color: 'var(--gold-ink)',
+    borderColor: 'var(--gold-40)',
+  },
+  outline: {
+    background: 'transparent',
+    color: 'var(--ink-70)',
+    borderColor: 'var(--border)',
+  },
+  solid: {
+    background: 'var(--heritage)',
+    color: 'var(--on-heritage)',
+    borderColor: 'var(--heritage)',
+  },
+  quiet: {
+    background: 'var(--surface-sunk)',
+    color: 'var(--ink-70)',
+    borderColor: 'var(--border)',
+  },
+};
+
+export function Badge({
+  children,
+  tone = 'quiet',
+  className = '',
+  dot = false,
+  title,
+}: {
+  children: React.ReactNode;
+  tone?: Tone;
+  className?: string;
+  dot?: boolean;
+  title?: string;
+}) {
   return (
-    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border tracking-wide uppercase ${map[variant]} ${className}`}>
+    <span title={title} className={`badge ${className}`} style={TONES[tone]}>
+      {dot ? <span className="live-dot" aria-hidden /> : null}
       {children}
     </span>
   );

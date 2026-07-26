@@ -1,395 +1,916 @@
-import React, { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Card, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
-import { studentStatic } from '../../data/staticData';
-import { Briefcase, Calendar, FileText, Award, MapPin, Clock, CheckCircle, Users, TrendingUp, ExternalLink, Star, AlertCircle, Target } from 'lucide-react';
+import { Input } from '../ui/input';
+import { Crest, Meter, Stat, Chips, Empty, SectionHead, RankRow, Toolbar } from '../ui/data';
+import { Modal, useToast } from '../ui/overlay';
+import { DonutChart } from '../ui/chart';
+import { useAuth } from '../../contexts/AuthContext';
+import { useData } from '../../data/DataContext';
+import { compact, pct } from '../../data/build';
+import type { Alumni, MatchedOpportunity } from '../../data/schema';
+import { useDebounced, usePaged, usePersistentSet } from '../../hooks';
+import {
+  Search,
+  MapPin,
+  ExternalLink,
+  Users,
+  Target,
+  TrendingUp,
+  Bookmark,
+  BookmarkCheck,
+  Sparkles,
+} from 'lucide-react';
 
-type Tab = 'overview'|'jobs'|'applications'|'interviews'|'resume'|'alumni';
+type SortKey = 'match' | 'alumni' | 'name';
 
-export default function StudentDashboard({ activeTab, onTabChange }: { activeTab: string; onTabChange: (t:string)=>void }) {
-  const s = studentStatic;
-  const [selectedJob, setSelectedJob] = useState<any>(null);
-  const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set());
+export default function StudentDashboard({
+  activeTab,
+  onTabChange,
+}: {
+  activeTab: string;
+  onTabChange: (t: string) => void;
+}) {
+  const { user, switchProfile } = useAuth();
+  const data = useData();
+  const toast = useToast();
+  const saved = usePersistentSet('linksi.saved.opportunities');
 
-  const tab = (activeTab as Tab) || 'overview';
+  const me = user?.profile;
+  const mySkills = me?.skills ?? [];
 
-  const handleApply = (id: string) => {
-    const newSet = new Set(appliedIds);
-    newSet.add(id);
-    setAppliedIds(newSet);
+  const [detail, setDetail] = useState<MatchedOpportunity | null>(null);
+  const [person, setPerson] = useState<Alumni | null>(null);
+  const [rawQuery, setRawQuery] = useState('');
+  const [oppQuery, setOppQuery] = useState('');
+  const [sort, setSort] = useState<SortKey>('match');
+  const [onlyReferable, setOnlyReferable] = useState(false);
+
+  const query = useDebounced(rawQuery, 180);
+  const opps = useDebounced(oppQuery, 180);
+
+  const matches = useMemo(() => data.matchesFor(mySkills, 400), [data, mySkills]);
+  const gaps = useMemo(() => data.skillGapFor(mySkills, 16), [data, mySkills]);
+  const missing = gaps.filter((g) => !g.has);
+  const coverage = gaps.length ? pct(gaps.filter((g) => g.has).length, gaps.length) : 0;
+
+  const filteredOpps = useMemo(() => {
+    const term = opps.trim().toLowerCase();
+    let list = matches.filter((m) => !term || m.search.includes(term));
+    if (onlyReferable) list = list.filter((m) => m.alumniCount > 0);
+    if (sort === 'alumni') list = [...list].sort((a, b) => b.alumniCount - a.alumniCount);
+    else if (sort === 'name') list = [...list].sort((a, b) => a.company.localeCompare(b.company));
+    return list;
+  }, [matches, opps, sort, onlyReferable]);
+
+  const paged = usePaged(filteredOpps, 24);
+
+  const localMentors = useMemo(
+    () =>
+      me?.location
+        ? data.mentors.filter((m) => m.location === me.location)
+        : data.mentors,
+    [data, me?.location]
+  );
+  const mentorPage = usePaged(localMentors.length ? localMentors : data.mentors, 24);
+
+  const results = useMemo(() => data.searchAlumni(query, 300), [data, query]);
+  const resultPage = usePaged(results, 30);
+
+  const savedOpps = useMemo(() => matches.filter((m) => saved.has(m.id)), [matches, saved]);
+
+  if (!me) return <Empty title="No profile loaded" />;
+
+  const topMatch = matches[0];
+
+  const toggleSave = (op: MatchedOpportunity) => {
+    const nowSaved = saved.toggle(op.id);
+    toast(nowSaved ? `Saved ${op.company}` : `Removed ${op.company}`, nowSaved ? 'gold' : 'heritage');
   };
 
-  return (
-    <div className="space-y-5 pb-20 lg:pb-0 max-w-full">
+  const peers = person ? data.peersOf(person, 6) : [];
 
-      {/* Header Banner */}
-      <div className="bg-gradient-to-br from-[#6B1029] via-[#7A1230] to-[#3D0A18] rounded-[18px] p-5 sm:p-7 text-white relative overflow-hidden box-border">
-        <div className="absolute top-0 right-0 w-[300px] h-[300px] bg-[#C9A227]/15 rounded-full blur-[40px] -translate-y-1/2 translate-x-1/3" />
-        <div className="absolute bottom-0 left-20 w-[200px] h-[200px] bg-white/5 rounded-full blur-[30px]" />
+  return (
+    <div className="space-y-5">
+      {/* ------------------------------------------------------------- hero */}
+      <section className="heritage-panel rounded-[18px] p-5 sm:p-7 relative overflow-hidden animate-fadeIn">
+        <div
+          className="absolute -top-28 -right-16 w-[280px] h-[280px] rounded-full animate-float"
+          style={{ background: 'rgba(201,162,39,0.16)', filter: 'blur(52px)' }}
+          aria-hidden
+        />
         <div className="relative flex flex-col lg:flex-row gap-5 justify-between">
           <div className="flex gap-4 min-w-0">
-            <img src={s.profile.avatar} className="w-14 h-14 sm:w-16 sm:h-16 rounded-[14px] border-2 border-[#C9A227]/50 object-cover shrink-0" alt="student" />
+            <Crest label={me.initials} size={58} tone="gold" />
             <div className="min-w-0">
-              <h1 className="font-['Libre_Baskerville'] text-[22px] sm:text-[26px] font-bold leading-tight tracking-tight">Welcome back, {s.profile.name.split(' ')[0]}! 👋</h1>
-              <p className="text-[#F9DDBB] text-[13px] sm:text-[14px] mt-1">{s.profile.roll} • {s.profile.dept} • {s.profile.year} • CGPA {s.profile.cgpa}</p>
-              <div className="flex flex-wrap gap-2 mt-3">
-                <span className="bg-white/15 border border-white/20 rounded-full px-3 py-1 text-[11px] font-semibold backdrop-blur">Resume Score {s.profile.resumeScore}%</span>
-                <span className="bg-[#C9A227] text-[#2D1A1E] rounded-full px-3 py-1 text-[11px] font-bold">LinkedIn Verified ✓</span>
-                <span className="bg-white/10 border border-white/10 rounded-full px-3 py-1 text-[11px]">Inbox {s.profile.inboxCount}</span>
+              <h1 className="text-[22px] sm:text-[26px] font-bold leading-tight tracking-tight">{me.name}</h1>
+              <p className="text-[13px] mt-1.5" style={{ color: 'var(--on-heritage-dim)' }}>
+                {[me.title, me.batch && `Batch of ${me.batch}`, me.location].filter(Boolean).join(' · ')}
+              </p>
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                {me.linkedin ? (
+                  <a
+                    href={`https://linkedin.com/in/${me.linkedin}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 transition-transform hover:scale-105"
+                    style={{ background: 'var(--gold)', color: 'var(--on-gold)' }}
+                  >
+                    <ExternalLink size={11} /> LinkedIn profile
+                  </a>
+                ) : null}
+                {me.skills.slice(0, 4).map((s) => (
+                  <span
+                    key={s}
+                    className="text-[11px] font-bold px-2.5 py-1 rounded-full"
+                    style={{ background: 'rgba(251,246,241,0.10)', border: '1px solid rgba(251,246,241,0.18)' }}
+                  >
+                    {s}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-3 lg:grid-cols-5 gap-2 lg:gap-3 lg:max-w-[520px] w-full lg:w-auto shrink-0">
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 lg:max-w-[440px] w-full lg:w-auto shrink-0 stagger">
             {[
-              { k: 'Applied', v: s.stats.applied },
-              { k: 'Shortlisted', v: s.stats.shortlisted },
-              { k: 'Interviews', v: s.stats.interviews },
-              { k: 'Offers', v: s.stats.offers },
-              { k: 'Views', v: s.stats.profileViews },
-            ].map(it => (
-              <div key={it.k} className="bg-white/10 border border-white/15 rounded-[12px] p-3 text-center backdrop-blur-sm">
-                <div className="text-[18px] sm:text-[20px] font-bold leading-none">{it.v}</div>
-                <div className="text-[10px] uppercase tracking-wide text-[#F9DDBB] mt-1">{it.k}</div>
+              { l: 'Openings', v: compact(data.opportunities.length) },
+              { l: 'Best match', v: topMatch ? `${topMatch.match}%` : '—' },
+              { l: 'Saved', v: String(saved.size) },
+              { l: 'Skill fit', v: `${coverage}%` },
+            ].map((s) => (
+              <div
+                key={s.l}
+                className="rounded-[12px] p-3 text-center hover-lift"
+                style={{ background: 'rgba(251,246,241,0.10)', border: '1px solid rgba(251,246,241,0.16)' }}
+              >
+                <div className="text-[19px] font-bold leading-none">{s.v}</div>
+                <div className="text-micro uppercase mt-1.5" style={{ color: 'var(--on-heritage-dim)' }}>
+                  {s.l}
+                </div>
               </div>
             ))}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Overview */}
-      {tab === 'overview' && (
-        <div className="space-y-5 animate-fadeUp">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card className="border-l-[4px] border-l-[#6B1029]">
+      {/* --------------------------------------------------------- overview */}
+      {activeTab === 'overview' && (
+        <div className="space-y-4 animate-fadeUp">
+          <div className="grid lg:grid-cols-3 gap-4">
+            <Card className="lg:col-span-2" interactive>
               <CardHeader>
-                <CardTitle>Your Progress</CardTitle>
-                <Badge variant="heritage">Active</Badge>
+                <CardTitle sub="Ranked by how much of each employer's real skill profile you already cover, weighted by demand across the network.">
+                  Strongest matches for your profile
+                </CardTitle>
+                <Button variant="ghost" size="sm" onClick={() => onTabChange('opportunities')}>
+                  See all
+                </Button>
               </CardHeader>
-              <div className="space-y-3">
-                {s.timeline.map((t,i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${t.done ? 'bg-[#6B1029] text-white' : 'bg-[#FBF6F1] border border-[#E7D2C0] text-[#A68A7E]'}`}>
-                      {t.done ? <CheckCircle size={14}/> : <Clock size={14}/>}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[13px] font-semibold truncate">{t.stage}</div>
-                      <div className="text-[11px] text-[#8B6B60]">{t.date}</div>
-                    </div>
-                    {t.done && <span className="w-2 h-2 rounded-full bg-[#2F7A4A] shrink-0" />}
-                  </div>
+              <div className="grid sm:grid-cols-2 gap-3 stagger">
+                {matches.slice(0, 4).map((op) => (
+                  <OpportunityCard
+                    key={op.id}
+                    op={op}
+                    onOpen={() => setDetail(op)}
+                    saved={saved.has(op.id)}
+                    onSave={() => toggleSave(op)}
+                  />
                 ))}
               </div>
             </Card>
 
-            <Card>
-              <CardHeader><CardTitle>Upcoming Interviews</CardTitle><Badge variant="gold">{s.interviews.length} Scheduled</Badge></CardHeader>
-              <div className="space-y-3">
-                {s.interviews.map(iv => (
-                  <div key={iv.id} className="border border-[#E7D2C0] rounded-[12px] p-3 bg-[#FBF6F1]/60">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="font-bold text-[13px]">{iv.company}</div>
-                      <Badge variant="info">{iv.status}</Badge>
+            <div className="space-y-4">
+              <Card interactive>
+                <CardHeader>
+                  <CardTitle sub={`${missing.length} of the top ${gaps.length} network skills are missing from your profile.`}>
+                    Skill coverage
+                  </CardTitle>
+                  <Badge tone={coverage >= 50 ? 'gold' : 'heritage'}>{coverage}%</Badge>
+                </CardHeader>
+                <div className="space-y-2.5">
+                  {gaps.slice(0, 5).map((g, i) => (
+                    <div key={g.skill}>
+                      <div className="flex justify-between gap-2 text-[12.5px] mb-1">
+                        <span
+                          className="truncate font-bold"
+                          style={{ color: g.has ? 'var(--ink-100)' : 'var(--ink-55)' }}
+                        >
+                          {g.skill}
+                        </span>
+                        <span className="shrink-0" style={{ color: 'var(--ink-55)' }}>
+                          {g.demand}
+                        </span>
+                      </div>
+                      <Meter value={g.score} tone={g.has ? 'gold' : 'heritage'} delay={i * 60} />
                     </div>
-                    <div className="text-[12px] text-[#6B4C4A] mt-1">{iv.round}</div>
-                    <div className="flex items-center gap-3 mt-2 text-[11px] text-[#8B6B60]">
-                      <span className="flex items-center gap-1"><Calendar size={12}/>{iv.date}</span>
-                      <span className="flex items-center gap-1"><Clock size={12}/>{iv.time}</span>
-                    </div>
-                  </div>
-                ))}
-                <Button variant="heritage" size="sm" className="w-full" onClick={() => onTabChange('interviews')}>View All Interviews</Button>
-              </div>
-            </Card>
+                  ))}
+                  <Button variant="ghost" size="sm" block onClick={() => onTabChange('skills')}>
+                    Full gap analysis
+                  </Button>
+                </div>
+              </Card>
 
-            <Card>
-              <CardHeader><CardTitle>Recent Applications</CardTitle><Badge variant="neutral">4 Active</Badge></CardHeader>
-              <div className="space-y-2.5">
-                {s.applications.map(app => (
-                  <div key={app.id} className="flex items-center gap-3 p-2.5 rounded-[10px] border border-[#E7D2C0] bg-white hover:border-[#C9A227] transition-colors">
-                    <div className="w-9 h-9 rounded-[9px] bg-[#6B1029] text-white flex items-center justify-center font-bold text-[13px] shrink-0">{app.logo}</div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-[13px] truncate">{app.company} - {app.role}</div>
-                      <div className="text-[11px] text-[#8B6B60] truncate">{app.package} • {app.status}</div>
-                    </div>
-                    <Badge variant={app.status==='Offer Received'?'success': app.status==='Interview Scheduled'?'gold' :'neutral'}>{app.match}%</Badge>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle>Recommended Jobs For You</CardTitle>
-                <Button variant="ghost" size="sm" onClick={() => onTabChange('jobs')}>View All</Button>
-              </CardHeader>
-              <div className="grid sm:grid-cols-2 gap-3">
-                {s.jobs.slice(0,2).map(job => (
-                  <div key={job.id} className="border-[1.5px] border-[#E7D2C0] rounded-[12px] p-4 bg-white hover:shadow-md transition-all">
-                    <div className="flex justify-between gap-2">
-                      <div className="font-bold text-[14px]">{job.company}</div>
-                      <Badge variant={job.eligible?'success':'danger'}>{job.eligible?'Eligible':'Not Eligible'}</Badge>
-                    </div>
-                    <div className="text-[13px] font-semibold text-[#6B1029] mt-1">{job.role}</div>
-                    <div className="text-[12px] text-[#8B6B60] flex items-center gap-1 mt-1"><MapPin size={12}/>{job.location} • {job.ctc}</div>
-                    <div className="flex gap-1.5 mt-3 flex-wrap">
-                      {job.skills.map(sk => <span key={sk} className="text-[10px] bg-[#FBF6F1] border border-[#E7D2C0] px-2 py-1 rounded-full font-medium">{sk}</span>)}
-                    </div>
-                    <Button variant="heritage" size="sm" className="w-full mt-3" onClick={() => onTabChange('jobs')}>Apply Now</Button>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle>Skills Overview</CardTitle><Badge variant="neutral">Verified 4/6</Badge></CardHeader>
-              <div className="space-y-3">
-                {s.profile.skills.slice(0,4).map(sk => (
-                  <div key={sk.name} className="">
-                    <div className="flex justify-between text-[12px] font-medium mb-1">
-                      <span className="flex items-center gap-1">{sk.name} {sk.verified && <CheckCircle size={12} className="text-[#2F7A4A]"/>}</span>
-                      <span className="text-[#8B6B60]">{sk.level}%</span>
-                    </div>
-                    <div className="h-1.5 bg-[#FBF6F1] border border-[#E7D2C0] rounded-full overflow-hidden">
-                      <div className="h-full bg-[#6B1029] rounded-full" style={{ width: `${sk.level}%` }} />
-                    </div>
-                  </div>
-                ))}
-                <Button variant="ghost" size="sm" className="w-full mt-2" onClick={()=>onTabChange('resume')}>Manage Skills</Button>
-              </div>
-            </Card>
+              <Card interactive>
+                <CardHeader>
+                  <CardTitle sub={me.location ? `Senior alumni in ${me.location}` : 'Senior alumni in the network'}>
+                    Nearest referral paths
+                  </CardTitle>
+                </CardHeader>
+                <div className="space-y-2">
+                  {(localMentors.length ? localMentors : data.mentors).slice(0, 3).map((m) => (
+                    <button
+                      key={m.id}
+                      onClick={() => setPerson(m)}
+                      className="flex items-center gap-2.5 w-full text-left rounded-[10px] p-1.5 transition-colors hover:bg-[var(--ink-05)]"
+                    >
+                      <Crest label={m.initials} size={32} tone="outline" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[12.5px] font-bold truncate">{m.name}</span>
+                        <span className="block text-tiny truncate" style={{ color: 'var(--ink-55)' }}>
+                          {[m.title, m.company].filter(Boolean).join(' · ')}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                  <Button variant="ghost" size="sm" block onClick={() => onTabChange('referrals')}>
+                    Browse {compact(data.mentors.length)} mentors
+                  </Button>
+                </div>
+              </Card>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Jobs Tab */}
-      {tab === 'jobs' && (
+      {/* ---------------------------------------------------- opportunities */}
+      {activeTab === 'opportunities' && (
         <div className="space-y-4 animate-fadeUp">
-          <div className="flex flex-col sm:flex-row justify-between gap-3">
-            <h2 className="font-['Libre_Baskerville'] text-[20px] font-bold">Job Opportunities</h2>
-            <div className="flex gap-2">
-              <Badge variant="heritage">124 Open</Badge>
-              <Badge variant="gold">12 New Today</Badge>
+          <SectionHead
+            title="Opportunities"
+            sub={`${data.opportunities.length} hiring organisations in the alumni network, ranked against your skills. Universities and self-employment rows are excluded — they are not openings.`}
+            right={<Badge tone="gold">{saved.size} saved</Badge>}
+          />
+          <Toolbar>
+            <div className="relative flex-1 min-w-[200px]">
+              <Search
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                style={{ color: 'var(--ink-40)' }}
+              />
+              <Input
+                value={oppQuery}
+                onChange={(e) => setOppQuery(e.target.value)}
+                placeholder="Search employers, skills, cities…"
+                className="pl-9"
+                aria-label="Search opportunities"
+              />
             </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {s.jobs.map(job => (
-              <Card key={job.id} hover padding="lg" className={`${!job.eligible ? 'opacity-75' : ''}`}>
-                <div className="flex justify-between items-start gap-2">
-                  <div className="flex gap-3 min-w-0">
-                    <div className="w-11 h-11 rounded-[11px] bg-[#6B1029] text-white flex items-center justify-center font-bold shrink-0">{job.company[0]}</div>
-                    <div className="min-w-0">
-                      <div className="font-bold text-[15px] truncate">{job.company}</div>
-                      <div className="text-[13px] text-[#6B1029] font-semibold truncate">{job.role}</div>
-                    </div>
-                  </div>
-                  <Badge variant={job.eligible?'success':'danger'}>{job.eligible?'Eligible':'Blocked'}</Badge>
-                </div>
-                <div className="mt-3 space-y-1.5 text-[12px] text-[#6B4C4A]">
-                  <div className="flex items-center gap-1.5"><Briefcase size={13}/>{job.ctc} • {job.type}</div>
-                  <div className="flex items-center gap-1.5"><MapPin size={13}/>{job.location}</div>
-                  <div className="flex items-center gap-1.5"><Users size={13}/>{job.applicants} applicants • <Clock size={12}/>{job.deadline}</div>
-                </div>
-                <div className="flex flex-wrap gap-1.5 mt-3">
-                  {job.skills.map(k => <span key={k} className="text-[10px] px-2 py-1 bg-[#FBF6F1] border border-[#E7D2C0] rounded-full">{k}</span>)}
-                </div>
-                {!job.eligible && job.reason && (
-                  <div className="mt-3 bg-[#FDE8EA] border border-[#F0A8B0] text-[#7A1E2E] text-[11px] p-2 rounded-[8px] flex gap-1.5">
-                    <AlertCircle size={14} className="shrink-0"/> {job.reason}
-                  </div>
-                )}
-                <div className="grid grid-cols-2 gap-2 mt-4">
-                  <Button variant="ghost" size="sm" onClick={() => setSelectedJob(job)}>Details</Button>
-                  <Button variant={appliedIds.has(job.id) ? "ghost" : "heritage"} size="sm" disabled={!job.eligible || appliedIds.has(job.id)} onClick={() => handleApply(job.id)}>
-                    {appliedIds.has(job.id) ? 'Applied ✓' : 'Apply Now'}
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
+            <div className="flex gap-1.5 flex-wrap">
+              {(['match', 'alumni', 'name'] as SortKey[]).map((k) => (
+                <Pill key={k} on={sort === k} onClick={() => setSort(k)}>
+                  {k === 'match' ? 'Best match' : k === 'alumni' ? 'Most alumni' : 'A–Z'}
+                </Pill>
+              ))}
+              <Pill on={onlyReferable} onClick={() => setOnlyReferable((v) => !v)}>
+                Has referral
+              </Pill>
+            </div>
+          </Toolbar>
 
-          {/* Job detail modal */}
-          {selectedJob && (
-            <div className="fixed inset-0 bg-[#2D1A1E]/60 backdrop-blur-[4px] z-[80] flex items-center justify-center p-4" onClick={() => setSelectedJob(null)}>
-              <div className="bg-white rounded-[18px] border-[1.5px] border-[#E7D2C0] max-w-[520px] w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto" onClick={e=>e.stopPropagation()}>
-                <div className="flex justify-between">
-                  <h3 className="font-['Libre_Baskerville'] font-bold text-[18px]">{selectedJob.company} - {selectedJob.role}</h3>
-                  <button onClick={()=>setSelectedJob(null)} className="w-8 h-8 rounded-full border border-[#E7D2C0] flex items-center justify-center">✕</button>
-                </div>
-                <div className="space-y-2 text-[13px]">
-                  <div><strong>CTC:</strong> {selectedJob.ctc}</div>
-                  <div><strong>Location:</strong> {selectedJob.location}</div>
-                  <div><strong>Type:</strong> {selectedJob.type}</div>
-                  <div className="bg-[#FDF6DF] border border-[#E7D39A] rounded-[10px] p-3">
-                    <div className="font-bold flex items-center gap-1"><Target size={14}/> Your Match Score: <span className="text-[#6B1029] text-[18px]"> 85%</span></div>
-                    <div className="mt-2">
-                      <div className="h-2 bg-white border border-[#E7D2C0] rounded-full overflow-hidden"><div className="h-full bg-[#C9A227]" style={{width:'85%'}}/></div>
-                    </div>
-                  </div>
-                </div>
-                <Button variant="heritage" className="w-full" disabled={!selectedJob.eligible} onClick={()=>{handleApply(selectedJob.id); setSelectedJob(null);}}>Confirm Apply</Button>
+          <p className="text-[12.5px]" style={{ color: 'var(--ink-55)' }}>
+            {paged.total} employer{paged.total === 1 ? '' : 's'}
+            {opps ? ` matching “${opps}”` : ''} · showing {paged.visible.length}
+          </p>
+
+          {paged.total ? (
+            <>
+              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {paged.visible.map((op) => (
+                  <OpportunityCard
+                    key={op.id}
+                    op={op}
+                    onOpen={() => setDetail(op)}
+                    saved={saved.has(op.id)}
+                    onSave={() => toggleSave(op)}
+                    expanded
+                  />
+                ))}
               </div>
-            </div>
+              {paged.hasMore ? (
+                <Button variant="ghost" block onClick={paged.more}>
+                  Load {Math.min(24, paged.remaining)} more · {paged.remaining} remaining
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <Empty title="No employers match" hint="Try a different skill, city or clear the filters." />
           )}
         </div>
       )}
 
-      {tab === 'applications' && (
+      {/* -------------------------------------------------------- referrals */}
+      {activeTab === 'referrals' && (
         <div className="space-y-4 animate-fadeUp">
-          <h2 className="font-['Libre_Baskerville'] text-[20px] font-bold">My Applications</h2>
-          <div className="grid gap-3">
-            {s.applications.map(app => (
-              <Card key={app.id} className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-                <div className="flex gap-3 min-w-0">
-                  <div className="w-12 h-12 rounded-[12px] bg-[#6B1029] text-white flex items-center justify-center font-bold text-[16px] shrink-0">{app.logo}</div>
-                  <div className="min-w-0">
-                    <div className="font-bold text-[14px]">{app.company} • {app.role}</div>
-                    <div className="text-[12px] text-[#6B4C4A] flex gap-2 flex-wrap mt-1">
-                      <span>{app.package}</span><span>•</span><span>{app.location}</span><span>•</span><span>Applied {app.date}</span>
+          <SectionHead
+            title="Referral paths"
+            sub={`${data.mentors.length} alumni at senior level or above with a reachable public profile${
+              me.location && localMentors.length ? ` — ${localMentors.length} in ${me.location}` : ''
+            }.`}
+          />
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {mentorPage.visible.map((m) => (
+              <Card key={m.id} interactive onClick={() => setPerson(m)}>
+                <div className="flex gap-3">
+                  <Crest label={m.initials} size={42} />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13.5px] font-bold truncate">{m.name}</div>
+                    <div className="text-[12px] font-bold truncate" style={{ color: 'var(--heritage)' }}>
+                      {m.title || '—'}
                     </div>
-                    <div className="flex gap-2 mt-2">
-                      <Badge variant={app.status==='Offer Received'?'success':app.status==='Interview Scheduled'?'gold':'info'}>{app.status}</Badge>
-                      <Badge variant="neutral">{app.match}% Match</Badge>
+                    <div className="text-tiny truncate mt-0.5" style={{ color: 'var(--ink-55)' }}>
+                      {m.company}
                     </div>
                   </div>
+                  <Badge tone="gold">{m.seniority}</Badge>
                 </div>
-                <div className="flex gap-2 shrink-0 w-full sm:w-auto">
-                  <Button variant="ghost" size="sm" className="flex-1 sm:flex-none">Track</Button>
-                  <Button variant="heritage" size="sm" className="flex-1 sm:flex-none">View</Button>
+                <div className="flex flex-wrap gap-2 mt-3 text-tiny" style={{ color: 'var(--ink-55)' }}>
+                  {m.location ? (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin size={11} />
+                      {m.location}
+                    </span>
+                  ) : null}
+                  {m.batch ? <span>Batch {m.batch}</span> : null}
                 </div>
+                {m.skills.length ? (
+                  <div className="mt-3">
+                    <Chips items={m.skills} max={3} />
+                  </div>
+                ) : null}
               </Card>
             ))}
           </div>
+          {mentorPage.hasMore ? (
+            <Button variant="ghost" block onClick={mentorPage.more}>
+              Load {Math.min(24, mentorPage.remaining)} more · {mentorPage.remaining} remaining
+            </Button>
+          ) : null}
         </div>
       )}
 
-      {tab === 'interviews' && (
+      {/* ----------------------------------------------------------- skills */}
+      {activeTab === 'skills' && (
         <div className="space-y-4 animate-fadeUp">
-          <h2 className="font-['Libre_Baskerville'] text-[20px] font-bold">Interviews & Calendar</h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            {s.interviews.map(iv => (
-              <Card key={iv.id} padding="lg">
-                <div className="flex justify-between">
-                  <div className="font-bold text-[15px]">{iv.company}</div>
-                  <Badge variant="gold">{iv.status}</Badge>
-                </div>
-                <div className="text-[13px] text-[#6B1029] font-semibold mt-1">{iv.round}</div>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
-                  <div className="bg-[#FBF6F1] border border-[#E7D2C0] rounded-[10px] p-2.5"><div className="text-[#8B6B60] text-[11px] uppercase">Date</div><div className="font-semibold">{iv.date}</div></div>
-                  <div className="bg-[#FBF6F1] border border-[#E7D2C0] rounded-[10px] p-2.5"><div className="text-[#8B6B60] text-[11px] uppercase">Time</div><div className="font-semibold">{iv.time}</div></div>
-                </div>
-                <div className="mt-3 text-[12px] flex items-center gap-2"><MapPin size={12}/>{iv.mode} {iv.link ? `• ${iv.link}` : `• ${iv.room}`}</div>
-                <div className="grid grid-cols-2 gap-2 mt-4">
-                  <Button variant="ghost" size="sm"><ExternalLink size={14}/> Join Link</Button>
-                  <Button variant="heritage" size="sm"><Calendar size={14}/> Add To Cal</Button>
-                </div>
-              </Card>
-            ))}
-          </div>
-          <Card>
-            <CardHeader><CardTitle>Preparation Checklist</CardTitle></CardHeader>
-            <ul className="space-y-2 text-[13px]">
-              {['Resume Printed (2 copies)', 'DSA Revision - Graphs & DP', 'System Design Mock', 'Company Research - Google Values'].map((t,i)=>(
-                <li key={i} className="flex items-center gap-2 p-2 rounded-[8px] border border-[#E7D2C0] bg-[#FBF6F1]/50">
-                  <input type="checkbox" className="accent-[#6B1029]" defaultChecked={i<2}/> {t}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </div>
-      )}
-
-      {tab === 'resume' && (
-        <div className="space-y-4 animate-fadeUp">
-          <div className="grid lg:grid-cols-3 gap-4">
-            <Card className="lg:col-span-2">
-              <CardHeader><CardTitle>Resume Manager</CardTitle><Badge variant="success">Primary • ATS 82%</Badge></CardHeader>
-              <div className="border-2 border-dashed border-[#E7D2C0] rounded-[12px] p-6 text-center bg-[#FBF6F1]/50">
-                <FileText size={36} className="mx-auto text-[#C9A227] mb-2"/>
-                <div className="font-bold text-[14px]">Aarav_Sharma_Resume_v2.pdf</div>
-                <div className="text-[12px] text-[#8B6B60] mt-1">Updated 2 days ago • 1.2 MB • 2 pages</div>
-                <div className="flex gap-2 justify-center mt-4">
-                  <Button variant="heritage" size="sm">View Resume</Button>
-                  <Button variant="ghost" size="sm">Upload New</Button>
-                </div>
-              </div>
-              <div className="mt-5">
-                <h4 className="font-bold text-[13px] mb-2">Skills</h4>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {s.profile.skills.map(sk=>(
-                    <div key={sk.name} className="border border-[#E7D2C0] rounded-[10px] p-2.5 flex items-center justify-between bg-white">
-                      <div>
-                        <div className="font-semibold text-[13px] flex items-center gap-1">{sk.name} {sk.verified && <CheckCircle size={12} className="text-[#2F7A4A]"/>}</div>
-                        <div className="text-[11px] text-[#8B6B60]">{sk.level}% proficiency</div>
-                      </div>
-                      <div className="w-10 h-10 rounded-full border-[3px] border-[#6B1029] flex items-center justify-center font-bold text-[11px]">{sk.level}</div>
+          <SectionHead
+            title="Skill gaps"
+            sub={`Your ${mySkills.length} listed skills against the ${compact(
+              data.networkSummary.skills
+            )} skills present across the alumni network.`}
+          />
+          <div className="grid lg:grid-cols-2 gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle sub="Most in-demand skills across the network, flagged against your profile.">
+                  Where you stand
+                </CardTitle>
+                <Badge tone="gold">{coverage}% covered</Badge>
+              </CardHeader>
+              <div className="space-y-3">
+                {gaps.map((g, i) => (
+                  <div key={g.skill}>
+                    <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                      <span className="text-[13px] font-bold truncate flex items-center gap-1.5">
+                        {g.has ? <Target size={12} style={{ color: 'var(--gold)' }} /> : null}
+                        <span style={{ color: g.has ? 'var(--ink-100)' : 'var(--ink-55)' }}>{g.skill}</span>
+                      </span>
+                      <span className="text-tiny shrink-0" style={{ color: 'var(--ink-55)' }}>
+                        {g.demand} alumni · {g.employers} employers
+                      </span>
                     </div>
+                    <Meter value={g.score} tone={g.has ? 'gold' : 'heritage'} delay={i * 40} />
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle sub="On your profile, with how many alumni share each one.">Your skills</CardTitle>
+                  <Badge tone="heritage">{mySkills.length}</Badge>
+                </CardHeader>
+                {mySkills.length ? (
+                  <div className="space-y-3">
+                    {[...mySkills]
+                      .sort((a, b) => data.demandFor(b) - data.demandFor(a))
+                      .map((s, i) => (
+                        <RankRow
+                          key={s}
+                          label={s}
+                          count={data.demandFor(s)}
+                          max={data.skills[0]?.count ?? 1}
+                          value={`${data.demandFor(s)}`}
+                          tone="gold"
+                          index={i}
+                        />
+                      ))}
+                  </div>
+                ) : (
+                  <Empty title="No skills listed on this profile" hint="Switch profile from Alumni Network." />
+                )}
+              </Card>
+
+              {missing.length ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle sub="Learning any of these unlocks the most additional employers.">
+                      Highest-leverage next skills
+                    </CardTitle>
+                    <Sparkles size={15} style={{ color: 'var(--gold)' }} />
+                  </CardHeader>
+                  <div className="space-y-2">
+                    {missing.slice(0, 5).map((g) => (
+                      <div
+                        key={g.skill}
+                        className="flex items-center justify-between gap-3 rounded-[10px] p-2.5"
+                        style={{ background: 'var(--surface-sunk)', border: '1px solid var(--border)' }}
+                      >
+                        <span className="text-[12.5px] font-bold truncate">{g.skill}</span>
+                        <Badge tone="gold">+{g.employers} employers</Badge>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------------------------------------------------------- network */}
+      {activeTab === 'network' && (
+        <div className="space-y-4 animate-fadeUp">
+          <SectionHead
+            title="Alumni network"
+            sub={`Search all ${compact(data.networkSummary.alumni)} profiles by name, employer, role, city, industry or skill.`}
+            right={
+              <div className="relative w-full sm:w-[300px]">
+                <Search
+                  size={15}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  style={{ color: 'var(--ink-40)' }}
+                />
+                <Input
+                  value={rawQuery}
+                  onChange={(e) => setRawQuery(e.target.value)}
+                  placeholder="Search alumni…"
+                  className="pl-9"
+                  aria-label="Search alumni"
+                />
+              </div>
+            }
+          />
+          <p className="text-[12.5px]" style={{ color: 'var(--ink-55)' }}>
+            {results.length}
+            {query ? ` match${results.length === 1 ? '' : 'es'} for “${query}”` : ' profiles'} · select one to
+            open their card.
+          </p>
+          {resultPage.total ? (
+            <>
+              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {resultPage.visible.map((a) => (
+                  <Card key={a.id} interactive onClick={() => setPerson(a)}>
+                    <div className="flex gap-3">
+                      <Crest label={a.initials} size={38} tone={a.id === me.id ? 'gold' : 'outline'} />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-bold truncate">{a.name}</div>
+                        <div className="text-tiny truncate" style={{ color: 'var(--ink-55)' }}>
+                          {[a.title, a.company].filter(Boolean).join(' · ') || 'No current role listed'}
+                        </div>
+                      </div>
+                      {a.id === me.id ? <Badge tone="gold">You</Badge> : null}
+                    </div>
+                    <div className="flex flex-wrap gap-2 mt-2.5 text-tiny" style={{ color: 'var(--ink-55)' }}>
+                      {a.location ? <span>{a.location}</span> : null}
+                      {a.batch ? <span>· Batch {a.batch}</span> : null}
+                    </div>
+                  </Card>
+                ))}
+              </div>
+              {resultPage.hasMore ? (
+                <Button variant="ghost" block onClick={resultPage.more}>
+                  Load {Math.min(30, resultPage.remaining)} more · {resultPage.remaining} remaining
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <Empty title="No alumni match that search" hint="Try an employer, city or skill." />
+          )}
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------ saved */}
+      {activeTab === 'saved' && (
+        <div className="space-y-4 animate-fadeUp">
+          <SectionHead
+            title="Saved opportunities"
+            sub="Kept on this device — they survive a reload."
+            right={
+              saved.size ? (
+                <Button variant="ghost" size="sm" onClick={() => { saved.clear(); toast('Cleared saved list'); }}>
+                  Clear all
+                </Button>
+              ) : undefined
+            }
+          />
+          {savedOpps.length ? (
+            <>
+              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {savedOpps.map((op) => (
+                  <OpportunityCard
+                    key={op.id}
+                    op={op}
+                    onOpen={() => setDetail(op)}
+                    saved
+                    onSave={() => toggleSave(op)}
+                    expanded
+                  />
+                ))}
+              </div>
+              <Card>
+                <CardHeader>
+                  <CardTitle sub="Skills that appear across everything you've saved — your prep list.">
+                    What your shortlist demands
+                  </CardTitle>
+                </CardHeader>
+                <SavedSkills opps={savedOpps} mySkills={mySkills} />
+              </Card>
+            </>
+          ) : (
+            <Empty
+              title="Nothing saved yet"
+              hint="Save an employer from Opportunities and it will appear here."
+            />
+          )}
+        </div>
+      )}
+
+      {/* ----------------------------------------------------------- modals */}
+      <Modal
+        open={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        title={detail?.company ?? ''}
+        subtitle={[detail?.industry, detail?.sizeBand && `${detail.sizeBand} employees`]
+          .filter(Boolean)
+          .join(' · ')}
+        icon={<Crest label={(detail?.company ?? '').slice(0, 2).toUpperCase()} size={44} />}
+        footer={
+          detail ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant={saved.has(detail.id) ? 'gold' : 'ghost'} onClick={() => toggleSave(detail)}>
+                {saved.has(detail.id) ? 'Saved' : 'Save'}
+              </Button>
+              {detail.linkedin ? (
+                <a
+                  href={`https://${detail.linkedin}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-shimmer h-10 px-4 text-[13px]"
+                  style={{
+                    background: 'var(--heritage)',
+                    color: 'var(--on-heritage)',
+                    borderColor: 'var(--heritage)',
+                  }}
+                >
+                  <ExternalLink size={14} /> Company page
+                </a>
+              ) : (
+                <Button variant="heritage" disabled>
+                  No page on file
+                </Button>
+              )}
+            </div>
+          ) : null
+        }
+      >
+        {detail ? (
+          <div className="space-y-5">
+            <div className="grid grid-cols-3 gap-2">
+              <Stat label="Match" value={`${detail.match}%`} tone="heritage" />
+              <Stat label="Alumni here" value={detail.alumniCount} tone="gold" />
+              <Stat label="Tier" value={detail.tier} />
+            </div>
+
+            <div
+              className="rounded-[12px] p-3.5"
+              style={{ background: 'var(--ink-05)', border: '1px solid var(--ink-12)' }}
+            >
+              <div className="text-micro font-bold uppercase mb-1.5" style={{ color: 'var(--heritage)' }}>
+                Why this score
+              </div>
+              <ul className="space-y-1">
+                {detail.reasons.map((r) => (
+                  <li key={r} className="text-[12.5px] leading-snug" style={{ color: 'var(--ink-70)' }}>
+                    · {r}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {detail.openings.length ? (
+              <div>
+                <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
+                  Roles alumni hold here
+                </div>
+                <div className="space-y-2.5">
+                  {detail.openings.map((t, i) => (
+                    <RankRow
+                      key={t.name}
+                      label={t.name}
+                      count={t.count}
+                      max={detail.openings[0].count}
+                      value={`${t.count}`}
+                      index={i}
+                    />
                   ))}
                 </div>
               </div>
-            </Card>
-            <Card>
-              <CardHeader><CardTitle>AI Feedback</CardTitle><Badge variant="gold">Powered by Linksi AI</Badge></CardHeader>
-              <div className="space-y-3 text-[13px]">
-                <div className="bg-[#FBEAF0] border border-[#E7B0C0] rounded-[10px] p-3">
-                  <div className="font-bold text-[#6B1029] text-[12px] uppercase">Strong Points ✓</div>
-                  <ul className="list-disc ml-4 mt-1 text-[#5A3A3A] space-y-1">
-                    <li>Projects quantified with impact metrics</li>
-                    <li>Strong internship experience</li>
-                  </ul>
-                </div>
-                <div className="bg-[#FDF3E0] border border-[#E7D39A] rounded-[10px] p-3">
-                  <div className="font-bold text-[#7A5F10] text-[12px] uppercase">Improvements Needed</div>
-                  <ul className="list-disc ml-4 mt-1 text-[#5A3A3A] space-y-1">
-                    <li>Add System Design project</li>
-                    <li>Include Open Source contributions</li>
-                    <li>Improve action verbs in experience</li>
-                  </ul>
-                </div>
-                <Button variant="gold" size="sm" className="w-full"><Star size={14}/> Boost Score to 95%</Button>
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
+            ) : null}
 
-      {tab === 'alumni' && (
-        <div className="space-y-4 animate-fadeUp">
-          <h2 className="font-['Libre_Baskerville'] text-[20px] font-bold">Alumni Connect & Mentorship</h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            {s.alumni.map((al, i)=>(
-              <Card key={i} hover>
-                <div className="flex gap-3">
-                  <img src={`https://i.pravatar.cc/100?img=${20+i}`} className="w-11 h-11 rounded-full border border-[#E7D2C0]" alt="alumni"/>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold text-[14px] truncate">{al.name}</div>
-                    <div className="text-[12px] text-[#6B1029] font-semibold truncate">{al.role} @ {al.company}</div>
-                    <div className="text-[11px] text-[#8B6B60]">Batch {al.year} • {al.linkedin}</div>
-                  </div>
-                  <Badge variant={al.mentoring?'success':'neutral'}>{al.mentoring?'Mentor':'Connect'}</Badge>
-                </div>
-                <div className="grid grid-cols-2 gap-2 mt-4">
-                  <Button variant="ghost" size="sm">View Profile</Button>
-                  <Button variant="heritage" size="sm">{al.mentoring?'Request Mentorship':'Connect'}</Button>
-                </div>
-              </Card>
-            ))}
-          </div>
-          <Card className="bg-gradient-to-r from-[#FDF6DF] to-[#FBF6F1] border-[#E7D39A]">
-            <div className="flex gap-3 items-center">
-              <div className="w-10 h-10 rounded-full bg-[#C9A227] flex items-center justify-center text-[#2D1A1E] font-bold">✦</div>
+            {detail.matchedSkills.length ? (
               <div>
-                <div className="font-bold text-[14px]">LinkedIn DB Integration Ready</div>
-                <div className="text-[12px] text-[#7A5F10] mt-0.5">You have LinkedIn DB access. Enable alumni sync to auto-import 1,200+ alumni from your institution with verified career paths and mentorship availability.</div>
+                <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
+                  Skills you already share
+                </div>
+                <Chips items={detail.matchedSkills} tone="gold" />
+              </div>
+            ) : null}
+
+            {detail.missingSkills.length ? (
+              <div>
+                <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
+                  Skills to build
+                </div>
+                <Chips items={detail.missingSkills} tone="outline" />
+              </div>
+            ) : null}
+
+            <div>
+              <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
+                Alumni who can refer you
+              </div>
+              <div className="space-y-2 max-h-[200px] overflow-y-auto pr-1">
+                {data.alumniByCompany(detail.company).map((a) => (
+                  <button
+                    key={a.id}
+                    onClick={() => {
+                      setDetail(null);
+                      setPerson(a);
+                    }}
+                    className="flex items-center gap-2.5 w-full text-left rounded-[10px] p-1.5 transition-colors hover:bg-[var(--ink-05)]"
+                  >
+                    <Crest label={a.initials} size={30} tone="outline" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[12.5px] font-bold truncate">{a.name}</span>
+                      <span className="block text-tiny truncate" style={{ color: 'var(--ink-55)' }}>
+                        {[a.title, a.batch && `Batch ${a.batch}`].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
-            <Button variant="gold" size="sm" className="mt-3">Enable LinkedIn Sync (Prototype)</Button>
-          </Card>
-        </div>
-      )}
 
+            <p className="text-tiny leading-snug" style={{ color: 'var(--ink-55)' }}>
+              Compensation is not present in LinkedIn data, so none is shown.
+            </p>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(person)}
+        onClose={() => setPerson(null)}
+        title={person?.name ?? ''}
+        subtitle={[person?.title, person?.company].filter(Boolean).join(' · ')}
+        icon={<Crest label={person?.initials ?? '?'} size={44} />}
+        footer={
+          person ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  switchProfile(person.id);
+                  setPerson(null);
+                  toast(`Viewing as ${person.name}`, 'gold');
+                }}
+              >
+                View portal as them
+              </Button>
+              {person.linkedin ? (
+                <a
+                  href={`https://linkedin.com/in/${person.linkedin}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-shimmer h-10 px-4 text-[13px]"
+                  style={{
+                    background: 'var(--heritage)',
+                    color: 'var(--on-heritage)',
+                    borderColor: 'var(--heritage)',
+                  }}
+                >
+                  <ExternalLink size={14} /> LinkedIn
+                </a>
+              ) : (
+                <Button variant="heritage" disabled>
+                  No public profile
+                </Button>
+              )}
+            </div>
+          ) : null
+        }
+      >
+        {person ? (
+          <div className="space-y-5">
+            <div className="grid grid-cols-3 gap-2">
+              <Stat label="Batch" value={person.batch || '—'} tone="heritage" />
+              <Stat label="Seniority" value={person.seniority || '—'} tone="gold" />
+              <Stat label="Skills" value={person.skills.length} />
+            </div>
+            {person.location || person.industry ? (
+              <div className="flex flex-wrap gap-3 text-[12.5px]" style={{ color: 'var(--ink-70)' }}>
+                {person.location ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin size={13} /> {person.location}
+                  </span>
+                ) : null}
+                {person.industry ? <span>{person.industry}</span> : null}
+              </div>
+            ) : null}
+            {person.skills.length ? (
+              <div>
+                <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
+                  Skills · shared with you in gold
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {person.skills.map((s) => (
+                    <Badge key={s} tone={mySkills.some((x) => x.toLowerCase() === s.toLowerCase()) ? 'gold' : 'outline'}>
+                      {s}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {peers.length ? (
+              <div>
+                <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
+                  {person.company ? `Also at ${person.company}` : 'Peers in the same city'}
+                </div>
+                <div className="space-y-2">
+                  {peers.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => setPerson(p)}
+                      className="flex items-center gap-2.5 w-full text-left rounded-[10px] p-1.5 transition-colors hover:bg-[var(--ink-05)]"
+                    >
+                      <Crest label={p.initials} size={28} tone="outline" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[12.5px] font-bold truncate">{p.name}</span>
+                        <span className="block text-tiny truncate" style={{ color: 'var(--ink-55)' }}>
+                          {p.title || '—'}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </Modal>
     </div>
+  );
+}
+
+/* -------------------------------------------------------------- fragments */
+
+function Pill({
+  on,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={on}
+      className="px-3 py-1.5 rounded-full text-[12px] font-bold transition-all duration-300 hover:-translate-y-0.5 shrink-0"
+      style={{
+        background: on ? 'var(--heritage)' : 'var(--surface)',
+        color: on ? 'var(--on-heritage)' : 'var(--ink-70)',
+        border: `1px solid ${on ? 'var(--heritage)' : 'var(--border)'}`,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SavedSkills({ opps, mySkills }: { opps: MatchedOpportunity[]; mySkills: string[] }) {
+  const tally = new Map<string, number>();
+  for (const o of opps) for (const s of o.skills) tally.set(s, (tally.get(s) ?? 0) + 1);
+  const rows = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const have = new Set(mySkills.map((s) => s.toLowerCase()));
+  if (!rows.length) return <Empty title="No skill data for these employers" />;
+  return (
+    <DonutChart
+      slices={rows.map(([name, count]) => ({ label: name, value: count }))}
+      centerLabel="employers"
+      centerValue={String(opps.length)}
+      key={rows.map((r) => r[0]).join()}
+      {...{ 'aria-hidden': have.size ? undefined : true }}
+    />
+  );
+}
+
+function OpportunityCard({
+  op,
+  onOpen,
+  saved,
+  onSave,
+  expanded,
+}: {
+  op: MatchedOpportunity;
+  onOpen: () => void;
+  saved: boolean;
+  onSave: () => void;
+  expanded?: boolean;
+}) {
+  return (
+    <Card interactive padding="md" className="flex flex-col">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex gap-2.5 min-w-0">
+          <Crest label={op.company.slice(0, 2).toUpperCase()} size={36} tone="outline" />
+          <div className="min-w-0">
+            <div className="text-[13.5px] font-bold leading-tight truncate" title={op.company}>
+              {op.company}
+            </div>
+            <div className="text-tiny truncate mt-0.5" style={{ color: 'var(--ink-55)' }}>
+              {op.industry || 'Industry not listed'}
+            </div>
+          </div>
+        </div>
+        <Badge tone={op.match >= 60 ? 'gold' : 'heritage'}>{op.match}%</Badge>
+      </div>
+
+      <div className="text-[12.5px] font-bold mt-2.5 truncate" style={{ color: 'var(--heritage)' }}>
+        {op.role}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-tiny" style={{ color: 'var(--ink-55)' }}>
+        {op.locations[0] ? (
+          <span className="inline-flex items-center gap-1">
+            <MapPin size={11} />
+            {op.locations[0]}
+          </span>
+        ) : null}
+        <span className="inline-flex items-center gap-1">
+          <Users size={11} />
+          {op.alumniCount} alumni
+        </span>
+        {op.sizeBand ? (
+          <span className="inline-flex items-center gap-1">
+            <TrendingUp size={11} />
+            {op.sizeBand}
+          </span>
+        ) : null}
+      </div>
+
+      {expanded && op.skills.length ? (
+        <div className="mt-3">
+          <Chips items={op.skills} max={3} />
+        </div>
+      ) : null}
+
+      <div className="mt-3 pt-3 flex gap-2" style={{ borderTop: '1px solid var(--border)' }}>
+        <Button variant="ghost" size="sm" className="flex-1" onClick={onOpen}>
+          Details
+        </Button>
+        <Button
+          variant={saved ? 'gold' : 'heritage'}
+          size="sm"
+          className="flex-1"
+          onClick={onSave}
+          leftIcon={saved ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
+        >
+          {saved ? 'Saved' : 'Save'}
+        </Button>
+      </div>
+    </Card>
   );
 }

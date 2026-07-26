@@ -1,107 +1,199 @@
-# Linksi — Heritage Prototype (HOD / TPO / Student)
+# Linksi — Where Expertise Meets Connectivity
 
-> Where Expertise Meets Connectivity — rebuilt frontend with fixed CSS, heritage branding, and static prototype data.
+A placement portal that reads its intelligence from an institute's **real alumni
+LinkedIn network** instead of sample data. Three dashboards — Student, TPO, HOD —
+over one shared dataset of **1,563 alumni across 854 organisations**.
 
-## 🎨 Brand System
-- **#6B1029 Heritage Maroon** — primary brand, headers, CTAs
-- **#C9A227 Gold** — accent, highlights, success states
-- **#FBF6F1 Warm Cream** — soft background
-- **#E7D2C0 Warm Border/Divider** — borders, dividers
-
-Typography: **Libre Baskerville** (headings, logo) + **Libre Franklin** (body, UI) — applied globally. Libro font style throughout.
-
-## ✅ What was Fixed
-
-### 1. Only 3 Dashboards (Requirement)
-- Removed 29 other dashboards/modules, admin, executive, 60+ unused components.
-- Kept only:
-  - **HOD Executive Suite** — Dept performance, placement rate 89.2%, at-risk students, approvals, faculty mentors, circulars
-  - **TPO Command Center** — Drives, students, companies, approval queue, analytics, inbox
-  - **Student Portal** — Overview, jobs, applications, interviews, resume & skills, alumni connect
-- All dashboards work with static prototype data, no API calls needed.
-
-### 2. CSS Bugs Fixed
-- **Box size increase bug**: Added global `box-sizing: border-box !important`, `max-width:100%`, `min-width:0` guards on flex/grid children, `overflow-wrap: break-word`, image `max-width:100%`.
-- Cards: `linksi-card` class with fixed padding, border 1.5px warm border, radius 14px, shadow-sm, overflow hidden.
-- Inputs: 100% width, box-sizing border-box, fixed height 44px.
-- Layout: `container-heritage` max 1440px, responsive padding, no horizontal scroll, `overflow-x:hidden`.
-- Heritage utilities: `.bg-heritage`, `.bg-gold`, `.btn-heritage`, etc.
-
-### 3. Color Combo Applied EVERYWHERE
-- `globals.css` defines `--heritage-maroon`, `--gold`, `--cream`, `--warm-border` as CSS variables.
-- All components use heritage palette, no more random blue/indigo.
-- Buttons, badges, cards, header, sidebar all themed.
-
-### 4. Font Style
-- Google Fonts: Libre Baskerville (400,700) + Libre Franklin (300-800).
-- `body` uses Libre Franklin, `h1-h4` use Libre Baskerville !important.
-- Applied to all: p, span, div, button, input, etc.
-
-### 5. Removed Unwanted Files
-Deleted:
-- `docs/`, `filess/`, `archit/`, `newarch/`, `newfiles/`, `.kiro/`, `dist/`, `kumuda.png`, `kumudalogo.png`, `test.html`, all MD docs, schemas, .sql, `scripts/`, `guidelines/`, `ADMIN_*.md`, 60+ modules, admin, charts, figma components, old dashboards.
-
-Kept minimal:
-```
-src/
-  main.tsx
-  styles/
-    index.css
-    globals.css
-  app/
-    App.tsx
-    contexts/AuthContext.tsx
-    data/staticData.ts
-    components/
-      auth/LoginScreen.tsx
-      layout/LinksiLayout.tsx
-      dashboards/
-        StudentDashboard.tsx
-        TPODashboard.tsx
-        HODDashboard.tsx
-      ui/
-        card.tsx, button.tsx, badge.tsx, input.tsx
-```
-
-## 🔐 Prototype Auth (Static)
-No backend needed. LocalStorage persistence.
-
-- Student: `student@linksi.edu / student123` or click Student demo button
-- TPO: `tpo@linksi.edu / tpo123`
-- HOD: `hod@linksi.edu / hod123`
-- You can also type any email containing `student`, `tpo`, `hod` and password >=3 chars to quick login by role.
-
-## 📦 Static Data
-`src/app/data/staticData.ts` contains:
-- `studentStatic` — profile, stats, applications, jobs, interviews, timeline, alumni
-- `tpoStatic` — overview, drives, students, companies, approvals, analytics branchWise + monthly, inbox
-- `hodStatic` — overview, performance top/atRisk/skillsGap, approvals, circulars, faculty, insights deptComparison + AI prediction
-
-All dashboards read from this file — prototype purpose, no fetch.
-
-## 🔗 LinkedIn DB Access Slot
-- Alumni tab in Student dashboard has LinkedIn sync CTA ready.
-- Code comment: you have LinkedIn DB access — integrate via `linkedinIntegration` hook when ready.
-- Design already supports 1200+ alumni import.
-
-## 🚀 Running
 ```bash
-npm i
-npm run dev   # starts on http://localhost:5173
-npm run build # production build, output dist/
+npm install
+npm run dev       # http://localhost:5173
+npm run verify    # typecheck + build + render tests + interaction tests
 ```
-
-## 📸 Features Per Dashboard
-
-**Student:** Progress timeline, upcoming interviews, applications list, recommended jobs with eligibility badge, skills overview with verified tags, job detail modal with match score 85%, resume ATS 82%, AI feedback, alumni mentorship.
-
-**TPO:** Hero with live badges, stats cards, active drives table with eligible/applied bar, pending approvals with approve/reject, branch placement bars, drives filter Dream/Regular/Mass, students table search, companies grid, analytics monthly & branch, inbox unread indicator.
-
-**HOD:** Executive summary with AI prediction, 4 KPI cards (total, highest offer 32 LPA Google, at-risk, faculty), dept comparison bar, top performers, skills gap alert, placement funnel, at-risk intervention cards with mentor, approvals queue, faculty mentors assigned/placed/pending, circulars with priority.
-
-## 🛠 Tech
-- React 18, Vite 6, Tailwind 4, lucide-react
-- No heavy MUI, emotion stripped — reduces bundle from 500kb to 239kb JS, 40kb CSS.
 
 ---
-Built for prototype demonstration — all interactive, no external API needed.
+
+## The data
+
+Everything the app displays is counted from `filess/sasi.json`, a LinkedIn export
+for Sasi Institute of Technology & Engineering.
+
+| | |
+|---|---|
+| Alumni profiles | 1,563 |
+| With a current employer | 1,296 (82.9%) |
+| Distinct organisations | 854 |
+| — of which hiring employers | 823 |
+| — of which places of study | 29 |
+| Distinct skills | 3,992 |
+| Locations | 255 |
+| Job titles | 762 |
+| Graduating batches | 2001 – 2028 |
+| Largest employers | TCS 50 · Wipro 36 · Infosys 31 · Cognizant 19 · HCLTech 17 |
+
+### Pipeline
+
+```
+filess/sasi.json            raw export, 11 MB, gitignored (contains emails)
+        │
+        ▼  npm run data            scripts/processLinkedIn.mjs
+public/data/linkedin.json   720 KB (157 KB gzip), PII-stripped, committed
+        │
+        ▼  fetched at runtime
+src/app/data/build.ts       pure builder → the app's only data source
+```
+
+The dataset is **fetched as a static asset**, not inlined, so the JS bundle stays
+at 260 KB and first paint isn't blocked on parsing 720 KB of JSON.
+
+The generator is **deterministic** (no `Math.random`, no `Date.now`) and **never
+reads the email fields**. Alumni rows ship as index tuples against a shared
+string pool, which roughly halves the payload; `build.ts` rehydrates them.
+
+Run `npm run data:report` to print the full distribution tables.
+
+### No invented data
+
+A LinkedIn export contains no salary, CGPA, application status or interview
+schedule. Rather than fabricate those, the app surfaces what the export
+genuinely proves:
+
+| Instead of a made-up… | The app shows |
+|---|---|
+| "₹32 LPA package" | Employer headcount band, industry, alumni footprint |
+| "92% match score" | Skill overlap weighted by real demand, **shrunk by evidence depth**, with every input listed under "Why this score" |
+| "Applied / Shortlisted / Offer" | Saved opportunities and the named alumni who can actually refer you |
+| Faculty mentor names | 818 alumni at senior level or above with a reachable public profile |
+
+**Match scoring** combines three signals: how much of an employer's real skill
+profile you cover (weighted by network-wide demand), whether a referral path
+exists, and how much evidence backs the employer at all. That last term matters —
+an employer known through one alumnus exposes only that person's skill list, so a
+"100% overlap" there is far weaker than a partial overlap across fifty. Scores
+shrink toward the mean as `n/(n+3)`, and any employer with fewer than four
+profiles says so in its explanation.
+
+**Universities are not employers.** 29 rows in the export are places of study;
+listing them as openings ("Masters Student at Nottingham Trent") was misleading,
+so they're excluded from the opportunity board while still counting toward
+network totals.
+
+---
+
+## Features
+
+**Global command palette** — `⌘K` / `Ctrl-K` from anywhere. Searches 1,563
+alumni, 823 employers and every dashboard section, with arrow-key navigation.
+
+**Hash routing** — every view is linkable and survives refresh and the Back
+button (`#/student/opportunities`).
+
+**Persistence** — saved opportunities and the TPO outreach shortlist are kept in
+`localStorage` and survive a reload.
+
+**Charts** — dependency-free inline SVG: animated trend lines with hover
+tooltips, interactive donuts, and hoverable column charts. A charting library
+would have weighed more than the dataset.
+
+**CSV export** — the TPO employer view exports whatever is currently filtered.
+
+Plus debounced search, "load more" pagination, empty states, toasts, skeleton
+loaders, and modals with Escape-to-close, focus trapping and scroll lock.
+
+### Dashboards
+
+**Student** — matched opportunities with explainable scoring, referral paths
+(prioritising alumni in your city), skill-gap analysis showing how many employers
+each missing skill would unlock, a searchable directory of all 1,563 profiles,
+and a saved shortlist. You can open any profile and view the portal as them.
+
+**TPO** — employer network with tier filters and sorting, searchable talent pool,
+geographic distribution, cohort trend charts, and analytics on seniority and
+skill supply. Clicking an employer lists the alumni working there.
+
+**HOD** — cohort outcomes per graduating year, department splits derived from
+recorded majors, curriculum signal from the skills graduates actually hold, and
+the employer pipeline.
+
+---
+
+## Design system
+
+**Exactly four colours.** Every other value is one of these four composited over
+another at a stated ratio; there is no fifth hue in the app.
+
+| Token | Hex | Role |
+|---|---|---|
+| `--heritage` | `#6B1029` | ink, primary, chrome |
+| `--gold` | `#C9A227` | accent, emphasis |
+| `--cream` | `#FBF6F1` | canvas |
+| `--border` | `#E7D2C0` | dividers, hairlines |
+
+```
+--ink-70   #965565   heritage 70% over cream      5.2:1   AA body
+--ink-55   #AC757F   heritage 56% over cream      3.5:1   AA large / meta
+--gold-ink #856B1A   gold 66% over black          4.8:1   AA body
+--border-strong #D7B9AC  border 87% + heritage 13%
+--heritage-warm #7C2A29  heritage 82% + gold 18%  gradient partner
+```
+
+Because the palette has no green or red, **status is carried by gold vs.
+heritage** rather than hue — which also keeps the UI legible to colour-blind
+users. Every text token meets WCAG AA on all three surfaces. Charts ramp through
+heritage → gold rather than introducing new colours.
+
+Components reference tokens only; the sole literal hex values in `src/**/*.tsx`
+are the four swatch chips on the login screen.
+
+### Typography
+
+**Libre Baskerville** on every element. Tailwind v4 resolves defaults from
+`@theme`, so `--font-sans`, `--font-serif` and `--default-font-family` are all
+overridden — nothing can silently fall back to a system sans. The webfont loads
+via `<link>` in `index.html` (a nested `@import` inside the stylesheet is dropped
+by the bundler — an easy bug to miss).
+
+### Motion
+
+Card hover lift with a gold hairline wipe · button ripple and shimmer · badge
+scale · staggered list entry · meters that grow from zero · chart line-draw and
+column-grow on mount · pulsing live dot · shimmer skeletons. All of it collapses
+under `prefers-reduced-motion: reduce`.
+
+---
+
+## Verification
+
+`npm run verify` runs four gates: **83 checks**, all green.
+
+```
+npm run typecheck   TypeScript strict, zero errors
+npm run build       260 KB JS (74 KB gzip) · 33 KB CSS (7.5 KB gzip)
+npm run smoke       server-renders all 17 screens against the real dataset
+npm run interact    drives the real app in jsdom like a user
+```
+
+`smoke` asserts every screen is distinct, non-empty and free of placeholder
+content — an empty dashboard renders perfectly happily, so this is what catches
+it. It also guards the data invariants: all 854 companies shipped, no
+universities on the opportunity board, thin-evidence employers held back.
+
+`interact` clicks the login CTA, switches tabs, types into search, opens a modal,
+presses Escape, saves an item, reloads the app and asserts the session, URL and
+saved item all survived.
+
+## Privacy
+
+`filess/` is **gitignored**. The raw export contains 195 personal and work email
+addresses belonging to real people. The generated dataset contains names, public
+LinkedIn handles, employers and skills — the substance of a public profile — and
+**zero email addresses**. The generator never reads those fields.
+
+> ⚠️ The raw dumps were committed to this repository's **initial commit** before
+> `.gitignore` covered them, so they remain in the public git history. Removing
+> them requires `git filter-repo --path filess/ --invert-paths` plus a
+> force-push, and ideally making the repository private.
+
+## Stack
+
+React 18 · Vite 6 · Tailwind 4 · TypeScript (strict) · lucide-react. No UI kit,
+no charting library, no state library.

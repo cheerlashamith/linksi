@@ -1,2 +1,12 @@
 @import "tailwindcss";
+
+/* Tailwind v4 reads its defaults from @theme. Overriding the font stacks here
+   means preflight, `font-sans` and `font-serif` all resolve to Libre Baskerville,
+   so no element can silently fall back to a system sans. */
+@theme {
+  --font-sans: 'Libre Baskerville', 'Iowan Old Style', 'Times New Roman', serif;
+  --font-serif: 'Libre Baskerville', 'Iowan Old Style', 'Times New Roman', serif;
+  --default-font-family: 'Libre Baskerville', 'Iowan Old Style', 'Times New Roman', serif;
+}
+
 @import "./globals.css";
