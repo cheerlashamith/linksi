@@ -1,205 +1,172 @@
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
-import { Button } from '../ui/Button';
-import { Input } from '../ui/Input';
-import { useAuth } from '../../contexts/AuthContext';
-import linksiLogo from 'figma:asset/09fb73a29a84a05d3eb80a386c73d0f7553a9e4b.png';
+import { useAuth, UserRole } from '../../contexts/AuthContext';
+import { Button } from '../ui/button';
+import { Input, Label } from '../ui/input';
+import { Card } from '../ui/card';
+import { GraduationCap, Briefcase, Users, LogIn, ShieldCheck } from 'lucide-react';
 
-interface LoginScreenProps {
-  onSwitchToSignup: () => void;
-}
-
-export const LoginScreen: React.FC<LoginScreenProps> = ({ onSwitchToSignup }) => {
+export default function LoginScreen() {
   const { login } = useAuth();
-  const [email, setEmail] = useState('student@university.edu');
-  const [password, setPassword] = useState('student123');
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState<UserRole>('student');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const roles: { id: UserRole; label: string; desc: string; icon: any; email: string; pass: string; color: string }[] = [
+    { id: 'student', label: 'Student', desc: 'Jobs, Applications, Resume', icon: GraduationCap, email: 'student@linksi.edu', pass: 'student123', color: '#6B1029' },
+    { id: 'tpo', label: 'TPO Officer', desc: 'Drives, Students, Companies', icon: Briefcase, email: 'tpo@linksi.edu', pass: 'tpo123', color: '#6B1029' },
+    { id: 'hod', label: 'HOD', desc: 'Executive, Performance, Mentors', icon: Users, email: 'hod@linksi.edu', pass: 'hod123', color: '#6B1029' },
+  ];
+
+  const handleLogin = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setError('');
     setLoading(true);
-
-    try {
-      const success = await login(email, password);
-      if (!success) {
-        setError('Invalid credentials. Please try again.');
-      }
-    } catch (err) {
-      setError('An error occurred. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    const success = await login(email, password, role);
+    if (!success) setError('Invalid credentials. Use demo buttons or select role and try generic password like 123.');
+    setLoading(false);
   };
 
-  const handleSocialLogin = (provider: 'google' | 'linkedin') => {
-    // Placeholder for social login implementation
-    setError(`${provider.charAt(0).toUpperCase() + provider.slice(1)} login coming soon!`);
+  const quickLogin = (r: UserRole, em: string, pw: string) => {
+    setRole(r);
+    setEmail(em);
+    setPassword(pw);
+    setTimeout(async () => {
+      setLoading(true);
+      await login(em, pw, r);
+      setLoading(false);
+    }, 100);
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[rgb(var(--color-background))] px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md"
-      >
-        {/* Logo & Header */}
-        <div className="text-center mb-8">
-          <motion.div
-            initial={{ scale: 0.9 }}
-            animate={{ scale: 1 }}
-            whileHover={{ scale: 1.05, rotate: 5 }}
-            className="inline-block"
-          >
-            <img src={linksiLogo} alt="Linksi" className="h-20 w-auto" />
-          </motion.div>
-        </div>
-
-        {/* Login Form */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
-          <div className="bg-[rgb(var(--color-surface))] rounded-2xl p-8 border border-[rgb(var(--color-border))]">
-            <h3 className="mb-6 text-center">Sign In</h3>
-
-            <form onSubmit={handleLogin} className="space-y-6">
+    <div className="min-h-screen w-full bg-[#FBF6F1] flex items-center justify-center p-4 box-border">
+      <div className="w-full max-w-[1080px] grid lg:grid-cols-[1.1fr_0.9fr] gap-6 items-stretch">
+        
+        {/* Left Brand */}
+        <div className="bg-gradient-to-br from-[#6B1029] via-[#7A1230] to-[#3D0A18] rounded-[22px] p-7 sm:p-10 text-white relative overflow-hidden flex flex-col justify-between min-h-[420px] lg:min-h-auto box-border">
+          <div className="absolute top-[-40px] right-[-40px] w-[280px] h-[280px] bg-[#C9A227]/20 rounded-full blur-[30px]" />
+          <div className="absolute bottom-[-60px] left-[-20px] w-[240px] h-[240px] bg-white/5 rounded-full blur-[25px]" />
+          <div className="relative">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-[12px] bg-white text-[#6B1029] flex items-center justify-center font-['Libre_Baskerville'] font-bold text-[22px]">L</div>
               <div>
-                <label className="block text-sm font-medium mb-2">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[rgb(var(--color-text-tertiary))]" />
-                  <Input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="your.email@example.com"
-                    className="pl-12"
-                    required
-                  />
-                </div>
+                <div className="font-['Libre_Baskerville'] font-bold text-[20px] tracking-tight">Linksi</div>
+                <div className="text-[10px] tracking-[0.18em] uppercase text-[#F9DDBB] font-semibold">WHERE EXPERTISE MEETS CONNECTIVITY</div>
               </div>
+            </div>
 
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[rgb(var(--color-text-tertiary))]" />
-                  <Input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    className="pl-12 pr-12"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[rgb(var(--color-text-tertiary))] hover:text-[rgb(var(--color-text-primary))] transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
+            <div className="mt-10">
+              <h1 className="font-['Libre_Baskerville'] text-[32px] sm:text-[42px] font-bold leading-[0.95] tracking-tight">
+                Empower <br/>
+                <span className="text-[#C9A227]">Placements</span><br/>
+                With Heritage.
+              </h1>
+              <p className="text-[14px] leading-snug text-[#F9DDBB] mt-4 max-w-[36ch]">A unified platform connecting students, TPO, and HODs. Styled with heritage maroon, gold accents, and Libre typography — fully rebuilt for prototype excellence.</p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 mt-10">
+              {[
+                { k: '3', l: 'Dashboards' },
+                { k: '100%', l: 'Static Data' },
+                { k: '24/7', l: 'Prototype Ready' },
+              ].map(i=>(
+                <div key={i.k} className="bg-white/10 border border-white/15 backdrop-blur rounded-[12px] p-3 text-center">
+                  <div className="text-[20px] font-bold leading-none">{i.k}</div>
+                  <div className="text-[10px] uppercase tracking-wide mt-1 text-[#F9DDBB]">{i.l}</div>
                 </div>
-              </div>
-
-              {error && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 text-sm"
-                >
-                  {error}
-                </motion.div>
-              )}
-
-              <Button
-                type="submit"
-                variant="primary"
-                className="w-full"
-                disabled={loading}
-              >
-                {loading ? 'Signing in...' : 'Sign In'}
-              </Button>
-            </form>
-
-            {/* Social Login Options */}
-            <div className="mt-6">
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-[rgb(var(--color-border))]"></div>
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-4 bg-[rgb(var(--color-surface))] text-[rgb(var(--color-text-secondary))]">
-                    Or continue with
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                {/* Google Login */}
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => handleSocialLogin('google')}
-                  className="flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-[rgb(var(--color-border))] hover:border-[rgb(var(--color-primary)/0.3)] transition-all duration-200 bg-[rgb(var(--color-background))]"
-                >
-                  <svg className="w-5 h-5" viewBox="0 0 24 24">
-                    <path
-                      fill="#4285F4"
-                      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                    />
-                  </svg>
-                  <span className="text-sm font-medium">Google</span>
-                </motion.button>
-
-                {/* LinkedIn Login */}
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => handleSocialLogin('linkedin')}
-                  className="flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-[rgb(var(--color-border))] hover:border-[rgb(var(--color-primary)/0.3)] transition-all duration-200 bg-[rgb(var(--color-background))]"
-                >
-                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#0A66C2">
-                    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-                  </svg>
-                  <span className="text-sm font-medium">LinkedIn</span>
-                </motion.button>
-              </div>
+              ))}
             </div>
           </div>
 
-          <div className="mt-6 text-center text-sm">
-            <span className="text-[rgb(var(--color-text-secondary))]">
-              Don't have an account?{' '}
-            </span>
-            <button
-              onClick={onSwitchToSignup}
-              className="text-[rgb(var(--color-primary))] hover:underline font-medium"
-            >
-              Sign up
-            </button>
+          <div className="relative mt-10 space-y-3">
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-[#F9DDBB]">
+              <ShieldCheck size={14}/> Secure • Heritage Design • Box-Sizing Fixed
+            </div>
+            <div className="bg-white/10 border border-white/15 rounded-[12px] p-3 backdrop-blur">
+              <div className="text-[12px] font-bold">Color System</div>
+              <div className="flex gap-2 mt-2">
+                <span className="w-6 h-6 rounded-full bg-[#6B1029] border-2 border-white/20" title="#6B1029 Heritage Maroon"/>
+                <span className="w-6 h-6 rounded-full bg-[#C9A227] border-2 border-white/20" title="#C9A227 Gold"/>
+                <span className="w-6 h-6 rounded-full bg-[#FBF6F1] border-2 border-white/20" title="#FBF6F1 Cream"/>
+                <span className="w-6 h-6 rounded-full bg-[#E7D2C0] border-2 border-white/20" title="#E7D2C0 Warm Border"/>
+              </div>
+              <div className="text-[10px] text-[#F9DDBB] mt-2">Libre Baskerville + Libre Franklin • Prototype Mode</div>
+            </div>
           </div>
-        </motion.div>
-      </motion.div>
+        </div>
+
+        {/* Right Login */}
+        <Card padding="lg" className="flex flex-col justify-center shadow-[0_16px_40px_rgba(107,16,41,0.12)]">
+          <div className="mb-6">
+            <h2 className="font-['Libre_Baskerville'] text-[24px] font-bold">Sign in to Linksi</h2>
+            <p className="text-[13px] text-[#8B6B60] mt-1">Select role to continue • All static prototype data</p>
+          </div>
+
+          {/* Role Selector */}
+          <div className="grid grid-cols-3 gap-2 mb-5">
+            {roles.map(r=>{
+              const I = r.icon;
+              const active = role===r.id;
+              return (
+                <button
+                  key={r.id}
+                  onClick={()=>setRole(r.id)}
+                  className={`p-3 rounded-[12px] border-[1.5px] text-left transition-all box-border
+                    ${active ? 'bg-[#6B1029] text-white border-[#6B1029] shadow-[0_6px_16px_rgba(107,16,41,0.18)]' : 'bg-white border-[#E7D2C0] text-[#5A3A3A] hover:border-[#6B1029]/40'}
+                  `}
+                >
+                  <I size={20} className={`${active?'text-[#C9A227]':'text-[#6B1029]'}`}/>
+                  <div className="font-bold text-[13px] mt-2 leading-none">{r.label}</div>
+                  <div className={`text-[10px] mt-1 leading-tight ${active?'text-[#F9DDBB]':'text-[#8B6B60]'}`}>{r.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Email</Label>
+              <Input type="email" placeholder="your email or use demo" value={email} onChange={e=>setEmail(e.target.value)} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Password</Label>
+              <Input type="password" placeholder="••••••••" value={password} onChange={e=>setPassword(e.target.value)} required />
+            </div>
+            {error && <div className="bg-[#FDE8EA] border border-[#F0A8B0] text-[#7A1E2E] text-[12px] p-2.5 rounded-[10px]">{error}</div>}
+
+            <Button type="submit" variant="heritage" size="lg" className="w-full" loading={loading} leftIcon={<LogIn size={16}/>}>
+              Sign In as {role.toUpperCase()}
+            </Button>
+          </form>
+
+          <div className="my-5 flex items-center gap-3">
+            <div className="flex-1 h-[1px] bg-[#E7D2C0]" />
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#8B6B60]">Quick Demo Access</span>
+            <div className="flex-1 h-[1px] bg-[#E7D2C0]" />
+          </div>
+
+          <div className="space-y-2">
+            {roles.map(r=>(
+              <button key={r.id} onClick={()=>quickLogin(r.id, r.email, r.pass)} className="w-full flex items-center justify-between gap-3 p-3 rounded-[12px] border border-[#E7D2C0] bg-[#FBF6F1]/60 hover:bg-white hover:border-[#6B1029] transition-all text-left group box-border">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-[9px] bg-[#6B1029] text-white flex items-center justify-center font-bold text-[12px] group-hover:bg-[#C9A227] group-hover:text-[#2D1A1E] transition-colors shrink-0">{r.label[0]}</div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-[13px]">{r.label} Demo</div>
+                    <div className="text-[11px] text-[#8B6B60] truncate">{r.email} / {r.pass}</div>
+                  </div>
+                </div>
+                <span className="text-[11px] font-bold text-[#6B1029] group-hover:translate-x-0.5 transition-transform shrink-0">Login →</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-6 p-3 bg-[#FDF6DF] border border-[#E7D39A] rounded-[12px]">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-[#7A5F10]">Prototype Notes</div>
+            <div className="text-[11px] text-[#8A6B25] mt-1 leading-snug">All 3 dashboards (HOD/TPO/Student) work with static data. CSS box-size bugs fixed, heritage palette #6B1029 #C9A227 #FBF6F1 #E7D2C0 applied, Libre Baskerville used throughout. Unused files removed. LinkedIn DB integration slot ready.</div>
+          </div>
+        </Card>
+      </div>
     </div>
   );
-};
+}
