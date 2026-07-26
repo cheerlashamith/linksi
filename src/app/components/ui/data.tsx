@@ -164,6 +164,19 @@ export function Chips({
   );
 }
 
+/* ---------------------------------------------------------------- toolbar */
+
+export function Toolbar({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2.5 rounded-[13px] p-2.5"
+      style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+    >
+      {children}
+    </div>
+  );
+}
+
 /* ----------------------------------------------------------- empty state */
 
 export function Empty({ title, hint }: { title: string; hint?: string }) {

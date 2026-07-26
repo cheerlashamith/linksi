@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { useAuth, defaultStudent, UserRole } from '../../contexts/AuthContext';
+import { useAuth, type UserRole } from '../../contexts/AuthContext';
+import { useData } from '../../data/DataContext';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Crest } from '../ui/data';
-import { networkSummary, companies, batches, compact } from '../../data/linkedin';
+import { compact } from '../../data/build';
 import { GraduationCap, Briefcase, LineChart, ArrowRight } from 'lucide-react';
 
 const ROLES: { id: UserRole; label: string; blurb: string; icon: React.ElementType }[] = [
@@ -28,7 +29,8 @@ const ROLES: { id: UserRole; label: string; blurb: string; icon: React.ElementTy
 ];
 
 export default function LoginScreen() {
-  const { login, loading } = useAuth();
+  const { login, loading, defaultStudent } = useAuth();
+  const { networkSummary, companies, batches } = useData();
   const [role, setRole] = useState<UserRole>('student');
   const [pending, setPending] = useState<UserRole | null>(null);
 

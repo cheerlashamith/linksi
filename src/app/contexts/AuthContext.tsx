@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
-import { alumni, currentStudents, networkSummary } from '../data/linkedin';
-import type { Alumni } from '../data/linkedin';
+import { useData } from '../data/DataContext';
+import type { Alumni } from '../data/schema';
 
 export type UserRole = 'student' | 'tpo' | 'hod';
 
@@ -19,12 +19,13 @@ export interface User {
 interface AuthContextValue {
   user: User | null;
   role: UserRole;
-  login: (role: UserRole, email?: string) => Promise<boolean>;
+  login: (role: UserRole) => Promise<boolean>;
   logout: () => void;
   isAuthenticated: boolean;
   /** Students can browse the portal as any profile in the export. */
   switchProfile: (profileId: string) => void;
   loading: boolean;
+  defaultStudent: Alumni;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -35,7 +36,7 @@ export const useAuth = () => {
   return ctx;
 };
 
-const STORAGE_KEY = 'linksi.session.v2';
+const STORAGE_KEY = 'linksi.session.v3';
 
 const initialsOf = (name: string) =>
   name
@@ -44,19 +45,6 @@ const initialsOf = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? '')
     .join('') || '?';
-
-/**
- * The signed-in student is a real profile from the LinkedIn export — chosen
- * deterministically as the most recent cohort member who has both a skill list
- * and a reachable public profile, so the portal always has genuine data to work
- * with. Nothing about them is invented.
- */
-export const defaultStudent: Alumni =
-  currentStudents
-    .filter((a) => a.skills.length >= 3 && a.linkedin)
-    .sort((a, b) => Number(b.batch || 0) - Number(a.batch || 0) || a.name.localeCompare(b.name))[0] ||
-  currentStudents[0] ||
-  alumni[0];
 
 /**
  * Staff sessions. A LinkedIn export contains alumni, not institutional staff,
@@ -76,64 +64,87 @@ const STAFF: Record<Exclude<UserRole, 'student'>, { name: string; title: string;
   },
 };
 
-const buildStudent = (profile: Alumni): User => ({
-  id: profile.id,
-  email: profile.linkedin ? `linkedin.com/in/${profile.linkedin}` : 'profile@linksi.edu',
-  name: profile.name,
-  initials: profile.initials,
-  role: 'student',
-  title: profile.title || (profile.batch ? `Batch of ${profile.batch}` : 'Student'),
-  profile,
-});
-
-const buildStaff = (role: Exclude<UserRole, 'student'>): User => {
-  const s = STAFF[role];
-  return {
-    id: `${role}-session`,
-    email: s.email,
-    name: s.name,
-    initials: initialsOf(s.name),
-    role,
-    title: s.title,
-  };
-};
-
-/**
- * Restore synchronously during the first render. Doing this in an effect
- * instead would paint the login screen for a frame on every reload.
- */
-const restore = (): User | null => {
-  if (typeof localStorage === 'undefined') return null;
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (!stored) return null;
-    const { role, profileId } = JSON.parse(stored) as { role: UserRole; profileId?: string };
-    if (role === 'student') {
-      return buildStudent(alumni.find((a) => a.id === profileId) || defaultStudent);
-    }
-    if (role === 'tpo' || role === 'hod') return buildStaff(role);
-    return null;
-  } catch {
-    localStorage.removeItem(STORAGE_KEY);
-    return null;
-  }
-};
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(restore);
+  const data = useData();
+
+  /**
+   * The signed-in student is a real profile from the export — the most recent
+   * cohort member with both a skill list and a reachable public profile, so the
+   * portal always has genuine data to work with.
+   */
+  const defaultStudent = useMemo<Alumni>(() => {
+    const pool = data.currentStudents.filter((a) => a.skills.length >= 3 && a.linkedin);
+    const ranked = (pool.length ? pool : data.currentStudents.length ? data.currentStudents : data.alumni)
+      .slice()
+      .sort((a, b) => Number(b.batch || 0) - Number(a.batch || 0) || a.name.localeCompare(b.name));
+    return ranked[0];
+  }, [data]);
+
+  const buildStudent = useMemo(
+    () =>
+      (profile: Alumni): User => ({
+        id: profile.id,
+        email: profile.linkedin ? `linkedin.com/in/${profile.linkedin}` : 'profile@linksi.edu',
+        name: profile.name,
+        initials: profile.initials,
+        role: 'student',
+        title: profile.title || (profile.batch ? `Batch of ${profile.batch}` : 'Student'),
+        profile,
+      }),
+    []
+  );
+
+  const buildStaff = useMemo(
+    () =>
+      (role: Exclude<UserRole, 'student'>): User => {
+        const s = STAFF[role];
+        return {
+          id: `${role}-session`,
+          email: s.email,
+          name: s.name,
+          initials: initialsOf(s.name),
+          role,
+          title: s.title,
+        };
+      },
+    []
+  );
+
+  /**
+   * Restore synchronously on first render. Doing this in an effect instead
+   * would paint the login screen for a frame on every reload.
+   */
+  const [user, setUser] = useState<User | null>(() => {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (!stored) return null;
+      const { role, profileId } = JSON.parse(stored) as { role: UserRole; profileId?: string };
+      if (role === 'student') {
+        const p = data.alumni.find((a) => a.id === profileId) || defaultStudent;
+        return p ? buildStudent(p) : null;
+      }
+      if (role === 'tpo' || role === 'hod') return buildStaff(role);
+      return null;
+    } catch {
+      localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+  });
+
   const [loading, setLoading] = useState(false);
 
   const persist = (u: User) => {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ role: u.role, profileId: u.profile?.id })
-    );
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ role: u.role, profileId: u.profile?.id }));
+    } catch {
+      /* private mode — session simply won't persist */
+    }
   };
 
   const login: AuthContextValue['login'] = async (role) => {
     setLoading(true);
-    // brief pause so the CTA's loading state is perceivable
-    await new Promise((r) => setTimeout(r, 260));
+    await new Promise((r) => setTimeout(r, 240));
     const next = role === 'student' ? buildStudent(defaultStudent) : buildStaff(role);
     setUser(next);
     persist(next);
@@ -142,7 +153,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const switchProfile: AuthContextValue['switchProfile'] = (profileId) => {
-    const p = alumni.find((a) => a.id === profileId);
+    const p = data.alumni.find((a) => a.id === profileId);
     if (!p) return;
     const next = buildStudent(p);
     setUser(next);
@@ -151,7 +162,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = () => {
     setUser(null);
-    localStorage.removeItem(STORAGE_KEY);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
   };
 
   const value = useMemo<AuthContextValue>(
@@ -163,11 +178,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       switchProfile,
       isAuthenticated: Boolean(user),
       loading,
+      defaultStudent,
     }),
-    [user, loading]
+    [user, loading, defaultStudent]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
-
-export { networkSummary };

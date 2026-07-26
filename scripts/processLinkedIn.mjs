@@ -30,7 +30,7 @@ const RAW_CANDIDATES = [
   path.join(ROOT, 'filess/sasi.json'),
   path.join(ROOT, 'filess/SASI.txt'),
 ];
-const OUT = path.join(ROOT, 'src/app/data/linkedinProcessed.json');
+const OUT = path.join(ROOT, 'public/data/linkedin.json');
 
 const REPORT = process.argv.includes('--report');
 
@@ -147,8 +147,8 @@ if (!rawPath) {
       '         Expected one of:\n' +
       RAW_CANDIDATES.map((p) => '           - ' + path.relative(ROOT, p)).join('\n') +
       '\n\n         These files are gitignored (they contain personal data).\n' +
-      '         src/app/data/linkedinProcessed.json is already committed, so the\n' +
-      '         app builds and runs without them. Nothing to do.\n'
+      '         public/data/linkedin.json is already committed, so the app\n' +
+      '         builds and runs without them. Nothing to do.\n'
   );
   process.exit(0);
 }
@@ -173,6 +173,18 @@ const cMajor = new Map();
 const cBatch = new Map();
 
 const SCHOOL_MATCH = /sasi\s+institute/i;
+
+/**
+ * Rows that are places of study rather than places of hire. A profile listing a
+ * university as "current company" is usually a student, so these are flagged and
+ * kept out of the opportunity board instead of being presented as openings.
+ */
+const EDUCATION_MATCH =
+  /(\buniversit(y|ies)\b|\bcollege\b|\binstitute of (technology|engineering|management|health)\b|\bschools?\b|\bacademy\b|\bvidyalaya\b|\bpolytechnic\b|\bcoaching\b|\bedutech\b)/i;
+
+/** Not a hiring pipeline either — freelancing and job-hunting states. */
+const NON_EMPLOYER_MATCH =
+  /^(self[- ]?employed|freelance|freelancer|unemployed|independent consultant|looking for|open to work|student|none|n\/a)$/i;
 
 const alumni = [];
 let employed = 0;
@@ -267,7 +279,7 @@ for (const r of records) {
       f: fn,
       x: seniority,
       u: handle,
-      s: skills.slice(0, 6),
+      s: skills.slice(0, 12),
     });
   }
 }
@@ -333,6 +345,9 @@ const companyList = [...cCompany.entries()]
       seniority: sen,
       tier,
       isAlmaMater: SCHOOL_MATCH.test(display),
+      isEducation: EDUCATION_MATCH.test(display),
+      isNonEmployer: NON_EMPLOYER_MATCH.test(display.trim()),
+      search: `${display} ${meta.industry} ${locs.join(' ')} ${tier}`.toLowerCase(),
     };
   });
 
@@ -360,14 +375,14 @@ const payload = {
     titles: [...cTitle.keys()].filter(Boolean).length,
     skills: [...cSkill.keys()].filter(Boolean).length,
   },
-  companies: companyList.slice(0, 80),
-  industries: topN(cIndustry, 16),
-  locations: topN(cLocation, 16),
-  titles: topN(cTitle, 30),
-  skills: topN(cSkill, 40),
-  seniority: topN(cSeniority, 8),
-  functions: topN(cFunction, 12),
-  majors: topN(cMajor, 14),
+  companies: companyList,
+  industries: topN(cIndustry, 400),
+  locations: topN(cLocation, 400),
+  titles: topN(cTitle, 900),
+  skills: topN(cSkill, 1200),
+  seniority: topN(cSeniority, 20),
+  functions: topN(cFunction, 40),
+  majors: topN(cMajor, 200),
   batches,
   pool,
   alumni: alumniPacked,

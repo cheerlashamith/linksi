@@ -3,22 +3,27 @@ import { Card, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { Crest, Meter, Stat, Chips, Empty, SectionHead, RankRow } from '../ui/data';
+import { Crest, Meter, Stat, Chips, Empty, SectionHead, RankRow, Toolbar } from '../ui/data';
+import { Modal, useToast } from '../ui/overlay';
+import { DonutChart } from '../ui/chart';
 import { useAuth } from '../../contexts/AuthContext';
+import { useData } from '../../data/DataContext';
+import { compact, pct } from '../../data/build';
+import type { Alumni, MatchedOpportunity } from '../../data/schema';
+import { useDebounced, usePaged, usePersistentSet } from '../../hooks';
 import {
-  matchesFor,
-  skillGapFor,
-  mentors,
-  searchAlumni,
-  networkSummary,
-  opportunities,
-  skills as networkSkills,
-  demandFor,
-  compact,
-  pct,
-} from '../../data/linkedin';
-import type { MatchedOpportunity } from '../../data/linkedin';
-import { Search, MapPin, ExternalLink, Users, X, Target, TrendingUp } from 'lucide-react';
+  Search,
+  MapPin,
+  ExternalLink,
+  Users,
+  Target,
+  TrendingUp,
+  Bookmark,
+  BookmarkCheck,
+  Sparkles,
+} from 'lucide-react';
+
+type SortKey = 'match' | 'alumni' | 'name';
 
 export default function StudentDashboard({
   activeTab,
@@ -28,37 +33,63 @@ export default function StudentDashboard({
   onTabChange: (t: string) => void;
 }) {
   const { user, switchProfile } = useAuth();
+  const data = useData();
+  const toast = useToast();
+  const saved = usePersistentSet('linksi.saved.opportunities');
+
   const me = user?.profile;
   const mySkills = me?.skills ?? [];
 
   const [detail, setDetail] = useState<MatchedOpportunity | null>(null);
-  const [query, setQuery] = useState('');
-  const [tracked, setTracked] = useState<Set<string>>(new Set());
+  const [person, setPerson] = useState<Alumni | null>(null);
+  const [rawQuery, setRawQuery] = useState('');
+  const [oppQuery, setOppQuery] = useState('');
+  const [sort, setSort] = useState<SortKey>('match');
+  const [onlyReferable, setOnlyReferable] = useState(false);
 
-  const matches = useMemo(() => matchesFor(mySkills, 40), [mySkills]);
-  const gaps = useMemo(() => skillGapFor(mySkills, 12), [mySkills]);
+  const query = useDebounced(rawQuery, 180);
+  const opps = useDebounced(oppQuery, 180);
+
+  const matches = useMemo(() => data.matchesFor(mySkills, 400), [data, mySkills]);
+  const gaps = useMemo(() => data.skillGapFor(mySkills, 16), [data, mySkills]);
   const missing = gaps.filter((g) => !g.has);
+  const coverage = gaps.length ? pct(gaps.filter((g) => g.has).length, gaps.length) : 0;
 
-  /** Alumni who share this student's home city — the warmest referral path. */
+  const filteredOpps = useMemo(() => {
+    const term = opps.trim().toLowerCase();
+    let list = matches.filter((m) => !term || m.search.includes(term));
+    if (onlyReferable) list = list.filter((m) => m.alumniCount > 0);
+    if (sort === 'alumni') list = [...list].sort((a, b) => b.alumniCount - a.alumniCount);
+    else if (sort === 'name') list = [...list].sort((a, b) => a.company.localeCompare(b.company));
+    return list;
+  }, [matches, opps, sort, onlyReferable]);
+
+  const paged = usePaged(filteredOpps, 24);
+
   const localMentors = useMemo(
-    () => mentors.filter((m) => me?.location && m.location === me.location).slice(0, 8),
-    [me?.location]
+    () =>
+      me?.location
+        ? data.mentors.filter((m) => m.location === me.location)
+        : data.mentors,
+    [data, me?.location]
   );
+  const mentorPage = usePaged(localMentors.length ? localMentors : data.mentors, 24);
 
-  const results = useMemo(() => searchAlumni(query, 48), [query]);
+  const results = useMemo(() => data.searchAlumni(query, 300), [data, query]);
+  const resultPage = usePaged(results, 30);
 
-  const toggleTrack = (id: string) => {
-    setTracked((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  };
+  const savedOpps = useMemo(() => matches.filter((m) => saved.has(m.id)), [matches, saved]);
 
   if (!me) return <Empty title="No profile loaded" />;
 
-  const coverage = gaps.length ? pct(gaps.filter((g) => g.has).length, gaps.length) : 0;
   const topMatch = matches[0];
+
+  const toggleSave = (op: MatchedOpportunity) => {
+    const nowSaved = saved.toggle(op.id);
+    toast(nowSaved ? `Saved ${op.company}` : `Removed ${op.company}`, nowSaved ? 'gold' : 'heritage');
+  };
+
+  const peers = person ? data.peersOf(person, 6) : [];
 
   return (
     <div className="space-y-5">
@@ -73,9 +104,7 @@ export default function StudentDashboard({
           <div className="flex gap-4 min-w-0">
             <Crest label={me.initials} size={58} tone="gold" />
             <div className="min-w-0">
-              <h1 className="text-[22px] sm:text-[26px] font-bold leading-tight tracking-tight">
-                {me.name}
-              </h1>
+              <h1 className="text-[22px] sm:text-[26px] font-bold leading-tight tracking-tight">{me.name}</h1>
               <p className="text-[13px] mt-1.5" style={{ color: 'var(--on-heritage-dim)' }}>
                 {[me.title, me.batch && `Batch of ${me.batch}`, me.location].filter(Boolean).join(' · ')}
               </p>
@@ -91,14 +120,11 @@ export default function StudentDashboard({
                     <ExternalLink size={11} /> LinkedIn profile
                   </a>
                 ) : null}
-                {me.skills.slice(0, 3).map((s) => (
+                {me.skills.slice(0, 4).map((s) => (
                   <span
                     key={s}
                     className="text-[11px] font-bold px-2.5 py-1 rounded-full"
-                    style={{
-                      background: 'rgba(251,246,241,0.10)',
-                      border: '1px solid rgba(251,246,241,0.18)',
-                    }}
+                    style={{ background: 'rgba(251,246,241,0.10)', border: '1px solid rgba(251,246,241,0.18)' }}
                   >
                     {s}
                   </span>
@@ -109,18 +135,15 @@ export default function StudentDashboard({
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 lg:max-w-[440px] w-full lg:w-auto shrink-0 stagger">
             {[
-              { l: 'Openings', v: compact(opportunities.length) },
+              { l: 'Openings', v: compact(data.opportunities.length) },
               { l: 'Best match', v: topMatch ? `${topMatch.match}%` : '—' },
-              { l: 'Mentors', v: compact(mentors.length) },
+              { l: 'Saved', v: String(saved.size) },
               { l: 'Skill fit', v: `${coverage}%` },
             ].map((s) => (
               <div
                 key={s.l}
                 className="rounded-[12px] p-3 text-center hover-lift"
-                style={{
-                  background: 'rgba(251,246,241,0.10)',
-                  border: '1px solid rgba(251,246,241,0.16)',
-                }}
+                style={{ background: 'rgba(251,246,241,0.10)', border: '1px solid rgba(251,246,241,0.16)' }}
               >
                 <div className="text-[19px] font-bold leading-none">{s.v}</div>
                 <div className="text-micro uppercase mt-1.5" style={{ color: 'var(--on-heritage-dim)' }}>
@@ -134,7 +157,7 @@ export default function StudentDashboard({
 
       {/* --------------------------------------------------------- overview */}
       {activeTab === 'overview' && (
-        <div className="space-y-5 animate-fadeUp">
+        <div className="space-y-4 animate-fadeUp">
           <div className="grid lg:grid-cols-3 gap-4">
             <Card className="lg:col-span-2" interactive>
               <CardHeader>
@@ -147,7 +170,13 @@ export default function StudentDashboard({
               </CardHeader>
               <div className="grid sm:grid-cols-2 gap-3 stagger">
                 {matches.slice(0, 4).map((op) => (
-                  <OpportunityCard key={op.id} op={op} onOpen={() => setDetail(op)} />
+                  <OpportunityCard
+                    key={op.id}
+                    op={op}
+                    onOpen={() => setDetail(op)}
+                    saved={saved.has(op.id)}
+                    onSave={() => toggleSave(op)}
+                  />
                 ))}
               </div>
             </Card>
@@ -162,24 +191,19 @@ export default function StudentDashboard({
                 </CardHeader>
                 <div className="space-y-2.5">
                   {gaps.slice(0, 5).map((g, i) => (
-                    <div key={g.skill} className="flex items-center gap-2.5">
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ background: g.has ? 'var(--gold)' : 'var(--ink-20)' }}
-                      />
-                      <span className="flex-1 min-w-0">
-                        <span className="flex justify-between gap-2 text-[12.5px]">
-                          <span className="truncate font-bold" style={{ color: g.has ? 'var(--ink-100)' : 'var(--ink-55)' }}>
-                            {g.skill}
-                          </span>
-                          <span className="shrink-0" style={{ color: 'var(--ink-55)' }}>
-                            {g.demand}
-                          </span>
+                    <div key={g.skill}>
+                      <div className="flex justify-between gap-2 text-[12.5px] mb-1">
+                        <span
+                          className="truncate font-bold"
+                          style={{ color: g.has ? 'var(--ink-100)' : 'var(--ink-55)' }}
+                        >
+                          {g.skill}
                         </span>
-                        <span className="block mt-1">
-                          <Meter value={g.score} tone={g.has ? 'gold' : 'heritage'} delay={i * 60} />
+                        <span className="shrink-0" style={{ color: 'var(--ink-55)' }}>
+                          {g.demand}
                         </span>
-                      </span>
+                      </div>
+                      <Meter value={g.score} tone={g.has ? 'gold' : 'heritage'} delay={i * 60} />
                     </div>
                   ))}
                   <Button variant="ghost" size="sm" block onClick={() => onTabChange('skills')}>
@@ -195,19 +219,23 @@ export default function StudentDashboard({
                   </CardTitle>
                 </CardHeader>
                 <div className="space-y-2">
-                  {(localMentors.length ? localMentors : mentors).slice(0, 3).map((m) => (
-                    <div key={m.id} className="flex items-center gap-2.5">
+                  {(localMentors.length ? localMentors : data.mentors).slice(0, 3).map((m) => (
+                    <button
+                      key={m.id}
+                      onClick={() => setPerson(m)}
+                      className="flex items-center gap-2.5 w-full text-left rounded-[10px] p-1.5 transition-colors hover:bg-[var(--ink-05)]"
+                    >
                       <Crest label={m.initials} size={32} tone="outline" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[12.5px] font-bold truncate">{m.name}</div>
-                        <div className="text-tiny truncate" style={{ color: 'var(--ink-55)' }}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[12.5px] font-bold truncate">{m.name}</span>
+                        <span className="block text-tiny truncate" style={{ color: 'var(--ink-55)' }}>
                           {[m.title, m.company].filter(Boolean).join(' · ')}
-                        </div>
-                      </div>
-                    </div>
+                        </span>
+                      </span>
+                    </button>
                   ))}
                   <Button variant="ghost" size="sm" block onClick={() => onTabChange('referrals')}>
-                    Browse {compact(mentors.length)} mentors
+                    Browse {compact(data.mentors.length)} mentors
                   </Button>
                 </div>
               </Card>
@@ -221,21 +249,64 @@ export default function StudentDashboard({
         <div className="space-y-4 animate-fadeUp">
           <SectionHead
             title="Opportunities"
-            sub={`${opportunities.length} employers currently hiring alumni from this institute, ranked against your skills.`}
-            right={<Badge tone="gold">{tracked.size} tracked</Badge>}
+            sub={`${data.opportunities.length} hiring organisations in the alumni network, ranked against your skills. Universities and self-employment rows are excluded — they are not openings.`}
+            right={<Badge tone="gold">{saved.size} saved</Badge>}
           />
-          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 stagger">
-            {matches.map((op) => (
-              <OpportunityCard
-                key={op.id}
-                op={op}
-                onOpen={() => setDetail(op)}
-                tracked={tracked.has(op.id)}
-                onTrack={() => toggleTrack(op.id)}
-                expanded
+          <Toolbar>
+            <div className="relative flex-1 min-w-[200px]">
+              <Search
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                style={{ color: 'var(--ink-40)' }}
               />
-            ))}
-          </div>
+              <Input
+                value={oppQuery}
+                onChange={(e) => setOppQuery(e.target.value)}
+                placeholder="Search employers, skills, cities…"
+                className="pl-9"
+                aria-label="Search opportunities"
+              />
+            </div>
+            <div className="flex gap-1.5 flex-wrap">
+              {(['match', 'alumni', 'name'] as SortKey[]).map((k) => (
+                <Pill key={k} on={sort === k} onClick={() => setSort(k)}>
+                  {k === 'match' ? 'Best match' : k === 'alumni' ? 'Most alumni' : 'A–Z'}
+                </Pill>
+              ))}
+              <Pill on={onlyReferable} onClick={() => setOnlyReferable((v) => !v)}>
+                Has referral
+              </Pill>
+            </div>
+          </Toolbar>
+
+          <p className="text-[12.5px]" style={{ color: 'var(--ink-55)' }}>
+            {paged.total} employer{paged.total === 1 ? '' : 's'}
+            {opps ? ` matching “${opps}”` : ''} · showing {paged.visible.length}
+          </p>
+
+          {paged.total ? (
+            <>
+              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {paged.visible.map((op) => (
+                  <OpportunityCard
+                    key={op.id}
+                    op={op}
+                    onOpen={() => setDetail(op)}
+                    saved={saved.has(op.id)}
+                    onSave={() => toggleSave(op)}
+                    expanded
+                  />
+                ))}
+              </div>
+              {paged.hasMore ? (
+                <Button variant="ghost" block onClick={paged.more}>
+                  Load {Math.min(24, paged.remaining)} more · {paged.remaining} remaining
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <Empty title="No employers match" hint="Try a different skill, city or clear the filters." />
+          )}
         </div>
       )}
 
@@ -244,11 +315,13 @@ export default function StudentDashboard({
         <div className="space-y-4 animate-fadeUp">
           <SectionHead
             title="Referral paths"
-            sub={`${mentors.length} alumni at senior level or above with a reachable public profile.`}
+            sub={`${data.mentors.length} alumni at senior level or above with a reachable public profile${
+              me.location && localMentors.length ? ` — ${localMentors.length} in ${me.location}` : ''
+            }.`}
           />
-          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 stagger">
-            {mentors.slice(0, 60).map((m) => (
-              <Card key={m.id} interactive>
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {mentorPage.visible.map((m) => (
+              <Card key={m.id} interactive onClick={() => setPerson(m)}>
                 <div className="flex gap-3">
                   <Crest label={m.initials} size={42} />
                   <div className="min-w-0 flex-1">
@@ -271,21 +344,19 @@ export default function StudentDashboard({
                   ) : null}
                   {m.batch ? <span>Batch {m.batch}</span> : null}
                 </div>
-                {m.skills.length ? <div className="mt-3"><Chips items={m.skills} max={3} /></div> : null}
-                {m.linkedin ? (
-                  <a
-                    href={`https://linkedin.com/in/${m.linkedin}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-shimmer h-9 px-4 text-[12px] w-full mt-3"
-                    style={{ background: 'var(--heritage)', color: 'var(--on-heritage)', borderColor: 'var(--heritage)' }}
-                  >
-                    <ExternalLink size={13} /> Reach out on LinkedIn
-                  </a>
+                {m.skills.length ? (
+                  <div className="mt-3">
+                    <Chips items={m.skills} max={3} />
+                  </div>
                 ) : null}
               </Card>
             ))}
           </div>
+          {mentorPage.hasMore ? (
+            <Button variant="ghost" block onClick={mentorPage.more}>
+              Load {Math.min(24, mentorPage.remaining)} more · {mentorPage.remaining} remaining
+            </Button>
+          ) : null}
         </div>
       )}
 
@@ -294,7 +365,9 @@ export default function StudentDashboard({
         <div className="space-y-4 animate-fadeUp">
           <SectionHead
             title="Skill gaps"
-            sub={`Your ${mySkills.length} listed skills against the ${compact(networkSummary.skills)} skills present across the alumni network.`}
+            sub={`Your ${mySkills.length} listed skills against the ${compact(
+              data.networkSummary.skills
+            )} skills present across the alumni network.`}
           />
           <div className="grid lg:grid-cols-2 gap-4">
             <Card>
@@ -313,42 +386,65 @@ export default function StudentDashboard({
                         <span style={{ color: g.has ? 'var(--ink-100)' : 'var(--ink-55)' }}>{g.skill}</span>
                       </span>
                       <span className="text-tiny shrink-0" style={{ color: 'var(--ink-55)' }}>
-                        {g.demand} alumni
+                        {g.demand} alumni · {g.employers} employers
                       </span>
                     </div>
-                    <Meter value={g.score} tone={g.has ? 'gold' : 'heritage'} delay={i * 45} />
+                    <Meter value={g.score} tone={g.has ? 'gold' : 'heritage'} delay={i * 40} />
                   </div>
                 ))}
               </div>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle sub="On your profile, with how many alumni across the network share each one.">
-                  Your skills
-                </CardTitle>
-                <Badge tone="heritage">{mySkills.length}</Badge>
-              </CardHeader>
-              {mySkills.length ? (
-                <div className="space-y-3">
-                  {[...mySkills]
-                    .sort((a, b) => demandFor(b) - demandFor(a))
-                    .map((s, i) => (
-                      <RankRow
-                        key={s}
-                        label={s}
-                        count={demandFor(s)}
-                        max={networkSkills[0]?.count ?? 1}
-                        value={`${demandFor(s)}`}
-                        tone="gold"
-                        index={i}
-                      />
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle sub="On your profile, with how many alumni share each one.">Your skills</CardTitle>
+                  <Badge tone="heritage">{mySkills.length}</Badge>
+                </CardHeader>
+                {mySkills.length ? (
+                  <div className="space-y-3">
+                    {[...mySkills]
+                      .sort((a, b) => data.demandFor(b) - data.demandFor(a))
+                      .map((s, i) => (
+                        <RankRow
+                          key={s}
+                          label={s}
+                          count={data.demandFor(s)}
+                          max={data.skills[0]?.count ?? 1}
+                          value={`${data.demandFor(s)}`}
+                          tone="gold"
+                          index={i}
+                        />
+                      ))}
+                  </div>
+                ) : (
+                  <Empty title="No skills listed on this profile" hint="Switch profile from Alumni Network." />
+                )}
+              </Card>
+
+              {missing.length ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle sub="Learning any of these unlocks the most additional employers.">
+                      Highest-leverage next skills
+                    </CardTitle>
+                    <Sparkles size={15} style={{ color: 'var(--gold)' }} />
+                  </CardHeader>
+                  <div className="space-y-2">
+                    {missing.slice(0, 5).map((g) => (
+                      <div
+                        key={g.skill}
+                        className="flex items-center justify-between gap-3 rounded-[10px] p-2.5"
+                        style={{ background: 'var(--surface-sunk)', border: '1px solid var(--border)' }}
+                      >
+                        <span className="text-[12.5px] font-bold truncate">{g.skill}</span>
+                        <Badge tone="gold">+{g.employers} employers</Badge>
+                      </div>
                     ))}
-                </div>
-              ) : (
-                <Empty title="No skills listed on this profile" hint="Switch to another profile from the Alumni Network tab." />
-              )}
-            </Card>
+                  </div>
+                </Card>
+              ) : null}
+            </div>
           </div>
         </div>
       )}
@@ -358,7 +454,7 @@ export default function StudentDashboard({
         <div className="space-y-4 animate-fadeUp">
           <SectionHead
             title="Alumni network"
-            sub={`Search all ${compact(networkSummary.alumni)} profiles by name, employer, role, city, industry or skill.`}
+            sub={`Search all ${compact(data.networkSummary.alumni)} profiles by name, employer, role, city, industry or skill.`}
             right={
               <div className="relative w-full sm:w-[300px]">
                 <Search
@@ -367,8 +463,8 @@ export default function StudentDashboard({
                   style={{ color: 'var(--ink-40)' }}
                 />
                 <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  value={rawQuery}
+                  onChange={(e) => setRawQuery(e.target.value)}
                   placeholder="Search alumni…"
                   className="pl-9"
                   aria-label="Search alumni"
@@ -377,83 +473,158 @@ export default function StudentDashboard({
             }
           />
           <p className="text-[12.5px]" style={{ color: 'var(--ink-55)' }}>
-            Showing {results.length}
-            {query ? ` match${results.length === 1 ? '' : 'es'} for "${query}"` : ' of ' + compact(networkSummary.alumni)}
-            . Select a profile to view the portal as them.
+            {results.length}
+            {query ? ` match${results.length === 1 ? '' : 'es'} for “${query}”` : ' profiles'} · select one to
+            open their card.
           </p>
-          {results.length ? (
-            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {results.map((a) => (
-                <Card key={a.id} interactive onClick={() => switchProfile(a.id)}>
-                  <div className="flex gap-3">
-                    <Crest label={a.initials} size={38} tone={a.id === me.id ? 'gold' : 'outline'} />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-bold truncate">{a.name}</div>
-                      <div className="text-tiny truncate" style={{ color: 'var(--ink-55)' }}>
-                        {[a.title, a.company].filter(Boolean).join(' · ') || 'No current role listed'}
+          {resultPage.total ? (
+            <>
+              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {resultPage.visible.map((a) => (
+                  <Card key={a.id} interactive onClick={() => setPerson(a)}>
+                    <div className="flex gap-3">
+                      <Crest label={a.initials} size={38} tone={a.id === me.id ? 'gold' : 'outline'} />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-bold truncate">{a.name}</div>
+                        <div className="text-tiny truncate" style={{ color: 'var(--ink-55)' }}>
+                          {[a.title, a.company].filter(Boolean).join(' · ') || 'No current role listed'}
+                        </div>
                       </div>
+                      {a.id === me.id ? <Badge tone="gold">You</Badge> : null}
                     </div>
-                    {a.id === me.id ? <Badge tone="gold">You</Badge> : null}
-                  </div>
-                  <div className="flex flex-wrap gap-2 mt-2.5 text-tiny" style={{ color: 'var(--ink-55)' }}>
-                    {a.location ? <span>{a.location}</span> : null}
-                    {a.batch ? <span>· Batch {a.batch}</span> : null}
-                  </div>
-                </Card>
-              ))}
-            </div>
+                    <div className="flex flex-wrap gap-2 mt-2.5 text-tiny" style={{ color: 'var(--ink-55)' }}>
+                      {a.location ? <span>{a.location}</span> : null}
+                      {a.batch ? <span>· Batch {a.batch}</span> : null}
+                    </div>
+                  </Card>
+                ))}
+              </div>
+              {resultPage.hasMore ? (
+                <Button variant="ghost" block onClick={resultPage.more}>
+                  Load {Math.min(30, resultPage.remaining)} more · {resultPage.remaining} remaining
+                </Button>
+              ) : null}
+            </>
           ) : (
             <Empty title="No alumni match that search" hint="Try an employer, city or skill." />
           )}
         </div>
       )}
 
-      {/* ----------------------------------------------------------- detail */}
-      {detail ? (
-        <div
-          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-5 animate-fadeIn"
-          style={{ background: 'rgba(74,11,28,0.5)', backdropFilter: 'blur(3px)' }}
-          onClick={() => setDetail(null)}
-        >
-          <div
-            className="w-full sm:max-w-[560px] max-h-[88vh] overflow-y-auto rounded-t-[20px] sm:rounded-[18px] p-5 sm:p-6 animate-scaleIn"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex gap-3 min-w-0">
-                <Crest label={detail.company.slice(0, 2).toUpperCase()} size={46} />
-                <div className="min-w-0">
-                  <h3 className="text-[17px] font-bold leading-tight">{detail.company}</h3>
-                  <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ink-55)' }}>
-                    {[detail.industry, detail.sizeBand && `${detail.sizeBand} employees`]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
+      {/* ------------------------------------------------------------ saved */}
+      {activeTab === 'saved' && (
+        <div className="space-y-4 animate-fadeUp">
+          <SectionHead
+            title="Saved opportunities"
+            sub="Kept on this device — they survive a reload."
+            right={
+              saved.size ? (
+                <Button variant="ghost" size="sm" onClick={() => { saved.clear(); toast('Cleared saved list'); }}>
+                  Clear all
+                </Button>
+              ) : undefined
+            }
+          />
+          {savedOpps.length ? (
+            <>
+              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {savedOpps.map((op) => (
+                  <OpportunityCard
+                    key={op.id}
+                    op={op}
+                    onOpen={() => setDetail(op)}
+                    saved
+                    onSave={() => toggleSave(op)}
+                    expanded
+                  />
+                ))}
               </div>
-              <button
-                onClick={() => setDetail(null)}
-                className="p-2 rounded-[10px] shrink-0"
-                style={{ border: '1px solid var(--border)' }}
-                aria-label="Close"
-              >
-                <X size={15} />
-              </button>
-            </div>
+              <Card>
+                <CardHeader>
+                  <CardTitle sub="Skills that appear across everything you've saved — your prep list.">
+                    What your shortlist demands
+                  </CardTitle>
+                </CardHeader>
+                <SavedSkills opps={savedOpps} mySkills={mySkills} />
+              </Card>
+            </>
+          ) : (
+            <Empty
+              title="Nothing saved yet"
+              hint="Save an employer from Opportunities and it will appear here."
+            />
+          )}
+        </div>
+      )}
 
-            <div className="grid grid-cols-3 gap-2 mt-4">
+      {/* ----------------------------------------------------------- modals */}
+      <Modal
+        open={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        title={detail?.company ?? ''}
+        subtitle={[detail?.industry, detail?.sizeBand && `${detail.sizeBand} employees`]
+          .filter(Boolean)
+          .join(' · ')}
+        icon={<Crest label={(detail?.company ?? '').slice(0, 2).toUpperCase()} size={44} />}
+        footer={
+          detail ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant={saved.has(detail.id) ? 'gold' : 'ghost'} onClick={() => toggleSave(detail)}>
+                {saved.has(detail.id) ? 'Saved' : 'Save'}
+              </Button>
+              {detail.linkedin ? (
+                <a
+                  href={`https://${detail.linkedin}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-shimmer h-10 px-4 text-[13px]"
+                  style={{
+                    background: 'var(--heritage)',
+                    color: 'var(--on-heritage)',
+                    borderColor: 'var(--heritage)',
+                  }}
+                >
+                  <ExternalLink size={14} /> Company page
+                </a>
+              ) : (
+                <Button variant="heritage" disabled>
+                  No page on file
+                </Button>
+              )}
+            </div>
+          ) : null
+        }
+      >
+        {detail ? (
+          <div className="space-y-5">
+            <div className="grid grid-cols-3 gap-2">
               <Stat label="Match" value={`${detail.match}%`} tone="heritage" />
               <Stat label="Alumni here" value={detail.alumniCount} tone="gold" />
               <Stat label="Tier" value={detail.tier} />
             </div>
 
+            <div
+              className="rounded-[12px] p-3.5"
+              style={{ background: 'var(--ink-05)', border: '1px solid var(--ink-12)' }}
+            >
+              <div className="text-micro font-bold uppercase mb-1.5" style={{ color: 'var(--heritage)' }}>
+                Why this score
+              </div>
+              <ul className="space-y-1">
+                {detail.reasons.map((r) => (
+                  <li key={r} className="text-[12.5px] leading-snug" style={{ color: 'var(--ink-70)' }}>
+                    · {r}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
             {detail.openings.length ? (
-              <div className="mt-5">
+              <div>
                 <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
                   Roles alumni hold here
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {detail.openings.map((t, i) => (
                     <RankRow
                       key={t.name}
@@ -469,7 +640,7 @@ export default function StudentDashboard({
             ) : null}
 
             {detail.matchedSkills.length ? (
-              <div className="mt-5">
+              <div>
                 <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
                   Skills you already share
                 </div>
@@ -478,7 +649,7 @@ export default function StudentDashboard({
             ) : null}
 
             {detail.missingSkills.length ? (
-              <div className="mt-4">
+              <div>
                 <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
                   Skills to build
                 </div>
@@ -486,61 +657,198 @@ export default function StudentDashboard({
               </div>
             ) : null}
 
-            {detail.locations.length ? (
-              <div className="mt-4 text-[12.5px] flex items-center gap-1.5" style={{ color: 'var(--ink-70)' }}>
-                <MapPin size={13} /> {detail.locations.join(' · ')}
+            <div>
+              <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
+                Alumni who can refer you
               </div>
-            ) : null}
+              <div className="space-y-2 max-h-[200px] overflow-y-auto pr-1">
+                {data.alumniByCompany(detail.company).map((a) => (
+                  <button
+                    key={a.id}
+                    onClick={() => {
+                      setDetail(null);
+                      setPerson(a);
+                    }}
+                    className="flex items-center gap-2.5 w-full text-left rounded-[10px] p-1.5 transition-colors hover:bg-[var(--ink-05)]"
+                  >
+                    <Crest label={a.initials} size={30} tone="outline" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[12.5px] font-bold truncate">{a.name}</span>
+                      <span className="block text-tiny truncate" style={{ color: 'var(--ink-55)' }}>
+                        {[a.title, a.batch && `Batch ${a.batch}`].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
 
-            <div className="grid grid-cols-2 gap-2 mt-5">
+            <p className="text-tiny leading-snug" style={{ color: 'var(--ink-55)' }}>
+              Compensation is not present in LinkedIn data, so none is shown.
+            </p>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(person)}
+        onClose={() => setPerson(null)}
+        title={person?.name ?? ''}
+        subtitle={[person?.title, person?.company].filter(Boolean).join(' · ')}
+        icon={<Crest label={person?.initials ?? '?'} size={44} />}
+        footer={
+          person ? (
+            <div className="grid grid-cols-2 gap-2">
               <Button
                 variant="ghost"
-                onClick={() => toggleTrack(detail.id)}
+                onClick={() => {
+                  switchProfile(person.id);
+                  setPerson(null);
+                  toast(`Viewing as ${person.name}`, 'gold');
+                }}
               >
-                {tracked.has(detail.id) ? 'Untrack' : 'Track'}
+                View portal as them
               </Button>
-              {detail.linkedin ? (
+              {person.linkedin ? (
                 <a
-                  href={`https://${detail.linkedin}`}
+                  href={`https://linkedin.com/in/${person.linkedin}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-shimmer h-10 px-4 text-[13px]"
-                  style={{ background: 'var(--heritage)', color: 'var(--on-heritage)', borderColor: 'var(--heritage)' }}
+                  style={{
+                    background: 'var(--heritage)',
+                    color: 'var(--on-heritage)',
+                    borderColor: 'var(--heritage)',
+                  }}
                 >
-                  <ExternalLink size={14} /> Company page
+                  <ExternalLink size={14} /> LinkedIn
                 </a>
               ) : (
                 <Button variant="heritage" disabled>
-                  No page on file
+                  No public profile
                 </Button>
               )}
             </div>
-
-            <p className="text-tiny mt-4 leading-snug" style={{ color: 'var(--ink-55)' }}>
-              {detail.alumniCount} alumni from this institute work here — the strongest referral
-              signal available in the export. Compensation is not present in LinkedIn data, so none
-              is shown.
-            </p>
+          ) : null
+        }
+      >
+        {person ? (
+          <div className="space-y-5">
+            <div className="grid grid-cols-3 gap-2">
+              <Stat label="Batch" value={person.batch || '—'} tone="heritage" />
+              <Stat label="Seniority" value={person.seniority || '—'} tone="gold" />
+              <Stat label="Skills" value={person.skills.length} />
+            </div>
+            {person.location || person.industry ? (
+              <div className="flex flex-wrap gap-3 text-[12.5px]" style={{ color: 'var(--ink-70)' }}>
+                {person.location ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin size={13} /> {person.location}
+                  </span>
+                ) : null}
+                {person.industry ? <span>{person.industry}</span> : null}
+              </div>
+            ) : null}
+            {person.skills.length ? (
+              <div>
+                <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
+                  Skills · shared with you in gold
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {person.skills.map((s) => (
+                    <Badge key={s} tone={mySkills.some((x) => x.toLowerCase() === s.toLowerCase()) ? 'gold' : 'outline'}>
+                      {s}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {peers.length ? (
+              <div>
+                <div className="text-micro font-bold uppercase mb-2" style={{ color: 'var(--ink-55)' }}>
+                  {person.company ? `Also at ${person.company}` : 'Peers in the same city'}
+                </div>
+                <div className="space-y-2">
+                  {peers.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => setPerson(p)}
+                      className="flex items-center gap-2.5 w-full text-left rounded-[10px] p-1.5 transition-colors hover:bg-[var(--ink-05)]"
+                    >
+                      <Crest label={p.initials} size={28} tone="outline" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[12.5px] font-bold truncate">{p.name}</span>
+                        <span className="block text-tiny truncate" style={{ color: 'var(--ink-55)' }}>
+                          {p.title || '—'}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </Modal>
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ card */
+/* -------------------------------------------------------------- fragments */
+
+function Pill({
+  on,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={on}
+      className="px-3 py-1.5 rounded-full text-[12px] font-bold transition-all duration-300 hover:-translate-y-0.5 shrink-0"
+      style={{
+        background: on ? 'var(--heritage)' : 'var(--surface)',
+        color: on ? 'var(--on-heritage)' : 'var(--ink-70)',
+        border: `1px solid ${on ? 'var(--heritage)' : 'var(--border)'}`,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SavedSkills({ opps, mySkills }: { opps: MatchedOpportunity[]; mySkills: string[] }) {
+  const tally = new Map<string, number>();
+  for (const o of opps) for (const s of o.skills) tally.set(s, (tally.get(s) ?? 0) + 1);
+  const rows = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const have = new Set(mySkills.map((s) => s.toLowerCase()));
+  if (!rows.length) return <Empty title="No skill data for these employers" />;
+  return (
+    <DonutChart
+      slices={rows.map(([name, count]) => ({ label: name, value: count }))}
+      centerLabel="employers"
+      centerValue={String(opps.length)}
+      key={rows.map((r) => r[0]).join()}
+      {...{ 'aria-hidden': have.size ? undefined : true }}
+    />
+  );
+}
 
 function OpportunityCard({
   op,
   onOpen,
-  tracked,
-  onTrack,
+  saved,
+  onSave,
   expanded,
 }: {
   op: MatchedOpportunity;
   onOpen: () => void;
-  tracked?: boolean;
-  onTrack?: () => void;
+  saved: boolean;
+  onSave: () => void;
   expanded?: boolean;
 }) {
   return (
@@ -593,11 +901,15 @@ function OpportunityCard({
         <Button variant="ghost" size="sm" className="flex-1" onClick={onOpen}>
           Details
         </Button>
-        {onTrack ? (
-          <Button variant={tracked ? 'gold' : 'heritage'} size="sm" className="flex-1" onClick={onTrack}>
-            {tracked ? 'Tracked' : 'Track'}
-          </Button>
-        ) : null}
+        <Button
+          variant={saved ? 'gold' : 'heritage'}
+          size="sm"
+          className="flex-1"
+          onClick={onSave}
+          leftIcon={saved ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
+        >
+          {saved ? 'Saved' : 'Save'}
+        </Button>
       </div>
     </Card>
   );

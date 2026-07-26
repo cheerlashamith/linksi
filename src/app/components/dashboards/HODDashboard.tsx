@@ -3,20 +3,9 @@ import { Card, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Crest, Stat, Empty, SectionHead, RankRow, Meter, Chips } from '../ui/data';
-import {
-  departments,
-  batchOutcomes,
-  majors,
-  skills as networkSkills,
-  seniority,
-  functions,
-  industries,
-  recruiters,
-  networkSummary,
-  departmentOf,
-  compact,
-  pct,
-} from '../../data/linkedin';
+import { useData } from '../../data/DataContext';
+import { compact, pct, departmentOf } from '../../data/build';
+import { TrendChart, DonutChart, ColumnChart } from '../ui/chart';
 import { TrendingUp, TrendingDown, Minus, Users, Award } from 'lucide-react';
 
 export default function HODDashboard({
@@ -26,6 +15,18 @@ export default function HODDashboard({
   activeTab: string;
   onTabChange: (t: string) => void;
 }) {
+  const data = useData();
+  const {
+    departments,
+    batchOutcomes,
+    majors,
+    skills: networkSkills,
+    seniority,
+    functions,
+    industries,
+    recruiters,
+    networkSummary,
+  } = data;
   const [dept, setDept] = useState<string>(departments[0]?.short ?? '');
 
   /** Recent cohorts, most-recent first — the ones a HOD is accountable for. */
@@ -46,6 +47,15 @@ export default function HODDashboard({
     const delta = Math.round((avg(latest) - avg(prior)) * 10) / 10;
     return { delta, latest, prior };
   }, []);
+
+  const trendPoints = useMemo(
+    () =>
+      [...batchOutcomes]
+        .filter((b) => Number(b.year) >= 2012 && Number(b.year) <= 2024)
+        .sort((a, b) => Number(a.year) - Number(b.year))
+        .map((b) => ({ label: b.year.slice(2), value: b.rate })),
+    [batchOutcomes]
+  );
 
   const strongestBatch = [...batchOutcomes].sort((a, b) => b.rate - a.rate || b.total - a.total)[0];
   const largestBatch = [...batchOutcomes].sort((a, b) => b.total - a.total)[0];
@@ -177,6 +187,16 @@ export default function HODDashboard({
             </Card>
           </div>
 
+          <Card>
+            <CardHeader>
+              <CardTitle sub="Employment rate by graduating year. The recent dip is reporting lag — newer alumni have had less time to register a role.">
+                Outcome trend
+              </CardTitle>
+              <Badge tone="gold">{trendPoints.length} cohorts</Badge>
+            </CardHeader>
+            <TrendChart points={trendPoints} valueSuffix="%" labelEvery={2} />
+          </Card>
+
           <div className="grid lg:grid-cols-3 gap-4">
             <Card className="lg:col-span-2" interactive>
               <CardHeader>
@@ -220,18 +240,12 @@ export default function HODDashboard({
                 <CardHeader>
                   <CardTitle sub="Graduates by discipline in the export.">Department split</CardTitle>
                 </CardHeader>
-                <div className="space-y-3">
-                  {departments.map((d, i) => (
-                    <RankRow
-                      key={d.short}
-                      label={d.short}
-                      count={d.majors}
-                      max={departments[0].majors}
-                      value={`${d.majors} · ${d.share}%`}
-                      index={i}
-                    />
-                  ))}
-                </div>
+                <DonutChart
+                  slices={departments.map((d) => ({ label: d.short, value: d.majors }))}
+                  size={168}
+                  centerLabel="departments"
+                  centerValue={String(departments.length)}
+                />
               </Card>
               <Card interactive>
                 <CardHeader>
@@ -385,6 +399,18 @@ export default function HODDashboard({
             title="Curriculum signal"
             sub={`What ${compact(networkSummary.alumni)} graduates actually list as their skills — evidence for what the syllabus should weight.`}
           />
+          <Card>
+            <CardHeader>
+              <CardTitle sub="The twelve skills the graduate body holds most — the evidence base for syllabus weighting.">
+                Skill concentration
+              </CardTitle>
+            </CardHeader>
+            <ColumnChart
+              bars={networkSkills.slice(0, 12).map((s) => ({ label: s.name.slice(0, 8), value: s.count }))}
+              height={200}
+            />
+          </Card>
+
           <div className="grid lg:grid-cols-2 gap-4">
             <Card>
               <CardHeader>
@@ -409,11 +435,12 @@ export default function HODDashboard({
                 <CardHeader>
                   <CardTitle sub="Sectors graduates end up in.">Industry destinations</CardTitle>
                 </CardHeader>
-                <div className="space-y-3">
-                  {industries.slice(0, 8).map((ind, i) => (
-                    <RankRow key={ind.name} label={ind.name} count={ind.count} max={industries[0].count} tone="gold" index={i} />
-                  ))}
-                </div>
+                <DonutChart
+                  slices={industries.slice(0, 6).map((i) => ({ label: i.name, value: i.count }))}
+                  size={168}
+                  centerLabel="sectors"
+                  centerValue={String(networkSummary.industries)}
+                />
               </Card>
               <Card>
                 <CardHeader>
@@ -438,7 +465,7 @@ export default function HODDashboard({
             sub={`${recruiters.length} organisations employ graduates of this institute.`}
           />
           <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {recruiters.slice(0, 24).map((c) => (
+            {recruiters.slice(0, 48).map((c) => (
               <Card key={c.name} interactive>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex gap-2.5 min-w-0">

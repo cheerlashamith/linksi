@@ -1,44 +1,63 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
+import { DataProvider, useDataState } from './data/DataContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { ToastProvider, LoadingScreen, ErrorScreen } from './components/ui/overlay';
 import LoginScreen from './components/auth/LoginScreen';
 import LinksiLayout, { NAV } from './components/layout/LinksiLayout';
 import StudentDashboard from './components/dashboards/StudentDashboard';
 import TPODashboard from './components/dashboards/TPODashboard';
 import HODDashboard from './components/dashboards/HODDashboard';
+import { useHashRoute } from './hooks';
 
-function AppContent() {
+function Shell() {
   const { user, isAuthenticated } = useAuth();
   const role = user?.role ?? 'student';
-  const [tab, setTab] = useState('overview');
+  const { route, navigate } = useHashRoute();
 
-  // reset to the first tab whenever the role changes
+  const tabs = NAV[role] ?? NAV.student;
+  const requested = route.role === role ? route.tab : undefined;
+  const active = tabs.some((t) => t.id === requested) ? (requested as string) : tabs[0].id;
+
+  // keep the address bar in step with what's on screen, so refresh and Back work
   useEffect(() => {
-    setTab('overview');
-  }, [role]);
+    if (!isAuthenticated) return;
+    if (route.role !== role || route.tab !== active) navigate(role, active, true);
+  }, [isAuthenticated, role, active, route.role, route.tab, navigate]);
+
+  const onChange = useCallback((tab: string) => navigate(role, tab), [navigate, role]);
 
   if (!isAuthenticated) return <LoginScreen />;
 
-  // guard against a tab that doesn't exist for the current role
-  const valid = (NAV[role] ?? NAV.student).some((n) => n.id === tab);
-  const active = valid ? tab : 'overview';
+  const Dashboard =
+    role === 'student' ? StudentDashboard : role === 'tpo' ? TPODashboard : HODDashboard;
 
   return (
-    <LinksiLayout active={active} onChange={setTab}>
-      {role === 'student' ? (
-        <StudentDashboard activeTab={active} onTabChange={setTab} />
-      ) : role === 'tpo' ? (
-        <TPODashboard activeTab={active} onTabChange={setTab} />
-      ) : (
-        <HODDashboard activeTab={active} onTabChange={setTab} />
-      )}
+    <LinksiLayout active={active} onChange={onChange}>
+      <Dashboard activeTab={active} onTabChange={onChange} />
     </LinksiLayout>
+  );
+}
+
+/** Auth depends on the dataset, so it can only mount once data is ready. */
+function Gate() {
+  const state = useDataState();
+
+  if (state.status === 'loading') return <LoadingScreen label="Linksi" />;
+  if (state.status === 'error') return <ErrorScreen message={state.message} onRetry={state.retry} />;
+
+  return (
+    <AuthProvider>
+      <ToastProvider>
+        <Shell />
+      </ToastProvider>
+    </AuthProvider>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
+    <DataProvider>
+      <Gate />
+    </DataProvider>
   );
 }

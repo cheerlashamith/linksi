@@ -11,7 +11,8 @@
     "data": "node scripts/processLinkedIn.mjs",
     "data:report": "node scripts/processLinkedIn.mjs --report",
     "smoke": "esbuild scripts/smoke.tsx --bundle --platform=node --format=cjs --outfile=node_modules/.cache/linksi-smoke.cjs --loader:.json=json --jsx=automatic --log-level=error && node node_modules/.cache/linksi-smoke.cjs",
-    "verify": "npm run typecheck && npm run build && npm run smoke"
+    "verify": "npm run typecheck && npm run build && npm run smoke && npm run interact",
+    "interact": "esbuild scripts/interact.tsx --bundle --platform=node --format=cjs --outfile=node_modules/.cache/linksi-interact.cjs --loader:.json=json --jsx=automatic --log-level=error --external:jsdom && node node_modules/.cache/linksi-interact.cjs"
   },
   "dependencies": {
     "lucide-react": "0.487.0",
@@ -24,6 +25,7 @@
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.7.0",
     "esbuild": "0.25.0",
+    "jsdom": "^25.0.1",
     "tailwindcss": "4.1.12",
     "typescript": "5.6.3",
     "vite": "6.3.5"
