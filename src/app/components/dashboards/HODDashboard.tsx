@@ -1,119 +1,253 @@
-import React from 'react';
+import { useMemo, useState } from 'react';
 import { Card, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
-import { hodStatic } from '../../data/staticData';
-import { Users, TrendingUp, Award, AlertTriangle, CheckCircle, Clock, GraduationCap, BarChart3, FileText, ShieldCheck, Target, BookOpen } from 'lucide-react';
+import { Crest, Stat, Empty, SectionHead, RankRow, Meter, Chips } from '../ui/data';
+import {
+  departments,
+  batchOutcomes,
+  majors,
+  skills as networkSkills,
+  seniority,
+  functions,
+  industries,
+  recruiters,
+  networkSummary,
+  departmentOf,
+  compact,
+  pct,
+} from '../../data/linkedin';
+import { TrendingUp, TrendingDown, Minus, Users, Award } from 'lucide-react';
 
-type Tab = 'overview'|'performance'|'at-risk'|'approvals'|'faculty'|'circulars';
+export default function HODDashboard({
+  activeTab,
+  onTabChange,
+}: {
+  activeTab: string;
+  onTabChange: (t: string) => void;
+}) {
+  const [dept, setDept] = useState<string>(departments[0]?.short ?? '');
 
-export default function HODDashboard({ activeTab, onTabChange }: { activeTab: string; onTabChange: (t:string)=>void }) {
-  const d = hodStatic;
-  const tab = (activeTab as Tab) || 'overview';
+  /** Recent cohorts, most-recent first — the ones a HOD is accountable for. */
+  const recent = useMemo(() => batchOutcomes.filter((b) => Number(b.year) >= 2016), []);
+  const decade = useMemo(() => batchOutcomes.slice(0, 10), []);
+
+  const totalRecent = recent.reduce((s, b) => s + b.total, 0);
+  const placedRecent = recent.reduce((s, b) => s + b.placed, 0);
+  const recentRate = pct(placedRecent, totalRecent);
+
+  /** Direction of travel: last three cohorts vs the three before them. */
+  const trend = useMemo(() => {
+    const sorted = [...batchOutcomes].sort((a, b) => Number(b.year) - Number(a.year));
+    const latest = sorted.slice(0, 3);
+    const prior = sorted.slice(3, 6);
+    const avg = (rows: typeof sorted) =>
+      rows.length ? rows.reduce((s, r) => s + r.rate, 0) / rows.length : 0;
+    const delta = Math.round((avg(latest) - avg(prior)) * 10) / 10;
+    return { delta, latest, prior };
+  }, []);
+
+  const strongestBatch = [...batchOutcomes].sort((a, b) => b.rate - a.rate || b.total - a.total)[0];
+  const largestBatch = [...batchOutcomes].sort((a, b) => b.total - a.total)[0];
+
+  const deptMajors = useMemo(
+    () => majors.filter((m) => departmentOf(m.name)?.short === dept),
+    [dept]
+  );
+
+  const seniorShare = useMemo(() => {
+    const total = seniority.reduce((s, x) => s + x.count, 0);
+    const senior = seniority
+      .filter((s) => ['senior', 'manager', 'director', 'vp', 'c-level'].includes(s.name.toLowerCase()))
+      .reduce((s, x) => s + x.count, 0);
+    return pct(senior, total);
+  }, []);
+
+  const TrendIcon = trend.delta > 0.5 ? TrendingUp : trend.delta < -0.5 ? TrendingDown : Minus;
 
   return (
-    <div className="space-y-5 pb-20 lg:pb-0 max-w-full">
-
-      {/* Header */}
-      <div className="bg-gradient-to-br from-[#FBF6F1] to-white border-[1.5px] border-[#E7D2C0] rounded-[18px] p-5 sm:p-6 box-border">
-        <div className="flex flex-col lg:flex-row justify-between gap-4">
+    <div className="space-y-5">
+      {/* -------------------------------------------------------------- hero */}
+      <section
+        className="rounded-[18px] p-5 sm:p-6 animate-fadeIn"
+        style={{
+          background: 'linear-gradient(135deg, var(--surface) 0%, var(--surface-sunk) 100%)',
+          border: '1px solid var(--border)',
+        }}
+      >
+        <div className="flex flex-col lg:flex-row justify-between gap-5">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge variant="heritage">HOD EXECUTIVE</Badge>
-              <span className="text-[11px] text-[#8B6B60] tracking-wide uppercase font-semibold">Department Analytics • Prototype Live</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="solid">HOD</Badge>
+              <Badge tone="gold" dot>
+                {networkSummary.batchesTracked} batches tracked
+              </Badge>
             </div>
-            <h1 className="font-['Libre_Baskerville'] text-[22px] sm:text-[27px] font-bold tracking-tight mt-2">Executive Dashboard - {d.overview.department}</h1>
-            <p className="text-[13px] text-[#6B4C4A] mt-1.5 max-w-[720px] leading-snug">
-              {d.insights.aiPrediction}
+            <h1 className="text-[22px] sm:text-[26px] font-bold tracking-tight mt-2.5">
+              Departmental Executive Suite
+            </h1>
+            <p className="text-[13px] mt-1.5 max-w-[70ch] leading-relaxed" style={{ color: 'var(--ink-70)' }}>
+              Outcomes for {compact(networkSummary.alumni)} graduates. Cohorts from 2016 onward show{' '}
+              <strong style={{ color: 'var(--ink-100)' }}>{recentRate}%</strong> with a verified
+              employer, and {seniorShare}% of working alumni have reached senior level or above.
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-2 shrink-0 w-full lg:w-auto lg:min-w-[420px]">
-            <div className="bg-[#6B1029] text-white rounded-[12px] p-3 text-center">
-              <div className="text-[22px] font-bold leading-none">{d.overview.placementRate}%</div>
-              <div className="text-[10px] uppercase tracking-wide mt-1 text-[#F9DDBB]">Placement Rate</div>
-            </div>
-            <div className="bg-[#FDF6DF] border border-[#E7D39A] rounded-[12px] p-3 text-center">
-              <div className="text-[22px] font-bold leading-none text-[#7A5F10]">{d.overview.avgPackage}</div>
-              <div className="text-[10px] uppercase tracking-wide mt-1 text-[#8A6B25]">Avg Package</div>
-            </div>
-            <div className="bg-white border border-[#E7D2C0] rounded-[12px] p-3 text-center">
-              <div className="text-[22px] font-bold leading-none text-[#2D1A1E]">{d.overview.totalStudents}</div>
-              <div className="text-[10px] uppercase tracking-wide mt-1 text-[#8B6B60]">Total Students</div>
-            </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2 shrink-0 stagger">
+            <Stat label="Employed" value={`${networkSummary.employedRate}%`} tone="heritage" />
+            <Stat label="Senior+" value={`${seniorShare}%`} tone="gold" />
+            <Stat label="Employers" value={compact(recruiters.length)} />
+            <Stat label="Graduates" value={compact(networkSummary.alumni)} />
           </div>
         </div>
-      </div>
+      </section>
 
-      {tab === 'overview' && (
-        <div className="space-y-5 animate-fadeUp">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Card padding="md" className="border-l-[4px] border-l-[#6B1029]">
-              <div className="flex justify-between"><div className="w-8 h-8 rounded-[8px] bg-[#FBEAF0] flex items-center justify-center text-[#6B1029]"><Users size={16}/></div><Badge variant="heritage">{d.overview.placed} placed</Badge></div>
-              <div className="mt-3"><div className="text-[22px] font-bold leading-none">{d.overview.totalStudents}</div><div className="text-[11px] uppercase tracking-wide font-semibold text-[#8B6B60] mt-1">Students • Final Year</div></div>
+      {/* ---------------------------------------------------------- overview */}
+      {activeTab === 'overview' && (
+        <div className="space-y-4 animate-fadeUp">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 stagger">
+            <Card padding="md" style={{ borderLeft: '3px solid var(--heritage)' }} interactive>
+              <div className="flex items-start justify-between">
+                <span
+                  className="w-8 h-8 rounded-[9px] flex items-center justify-center"
+                  style={{ background: 'var(--ink-08)', color: 'var(--heritage)' }}
+                >
+                  <Users size={15} />
+                </span>
+                <Badge tone="heritage">{recent.length} cohorts</Badge>
+              </div>
+              <div className="text-[21px] font-bold mt-3 leading-none">{compact(totalRecent)}</div>
+              <div className="text-micro uppercase font-bold mt-1.5" style={{ color: 'var(--ink-55)' }}>
+                Graduates since 2016
+              </div>
             </Card>
-            <Card padding="md" className="border-l-[4px] border-l-[#C9A227]">
-              <div className="flex justify-between"><div className="w-8 h-8 rounded-[8px] bg-[#FDF6DF] flex items-center justify-center text-[#7A5F10]"><Award size={16}/></div><Badge variant="gold">Top Offer</Badge></div>
-              <div className="mt-3"><div className="text-[22px] font-bold leading-none">{d.overview.highest}</div><div className="text-[11px] uppercase tracking-wide font-semibold text-[#8B6B60] mt-1">Highest Offer</div></div>
+
+            <Card padding="md" style={{ borderLeft: '3px solid var(--gold)' }} interactive>
+              <div className="flex items-start justify-between">
+                <span
+                  className="w-8 h-8 rounded-[9px] flex items-center justify-center"
+                  style={{ background: 'var(--gold-12)', color: 'var(--gold-ink)' }}
+                >
+                  <Award size={15} />
+                </span>
+                <Badge tone="gold">Best</Badge>
+              </div>
+              <div className="text-[21px] font-bold mt-3 leading-none">
+                {strongestBatch ? `${strongestBatch.rate}%` : '—'}
+              </div>
+              <div className="text-micro uppercase font-bold mt-1.5" style={{ color: 'var(--ink-55)' }}>
+                Batch of {strongestBatch?.year} · strongest
+              </div>
             </Card>
-            <Card padding="md" className="border-l-[4px] border-l-[#E67E22]">
-              <div className="flex justify-between"><div className="w-8 h-8 rounded-[8px] bg-[#FDF3E0] flex items-center justify-center text-[#8A5A12]"><AlertTriangle size={16}/></div><Badge variant="warning">{d.overview.lowPerforming} at risk</Badge></div>
-              <div className="mt-3"><div className="text-[22px] font-bold leading-none">{d.overview.pendingMentoring}</div><div className="text-[11px] uppercase tracking-wide font-semibold text-[#8B6B60] mt-1">Pending Mentoring</div></div>
+
+            <Card padding="md" style={{ borderLeft: '3px solid var(--border-strong)' }} interactive>
+              <div className="flex items-start justify-between">
+                <span
+                  className="w-8 h-8 rounded-[9px] flex items-center justify-center"
+                  style={{ background: 'var(--surface-sunk)', color: 'var(--ink-70)' }}
+                >
+                  <TrendIcon size={15} />
+                </span>
+                <Badge tone={trend.delta >= 0 ? 'gold' : 'heritage'}>
+                  {trend.delta > 0 ? '+' : ''}
+                  {trend.delta} pts
+                </Badge>
+              </div>
+              <div className="text-[21px] font-bold mt-3 leading-none">
+                {trend.latest[0] ? `${trend.latest[0].rate}%` : '—'}
+              </div>
+              <div className="text-micro uppercase font-bold mt-1.5" style={{ color: 'var(--ink-55)' }}>
+                Latest cohort vs prior 3
+              </div>
             </Card>
-            <Card padding="md" className="border-l-[4px] border-l-[#2F7A4A]">
-              <div className="flex justify-between"><div className="w-8 h-8 rounded-[8px] bg-[#E4F2E8] flex items-center justify-center text-[#2F5A3D]"><GraduationCap size={16}/></div><Badge variant="success">{d.overview.facultyAssigned} mentors</Badge></div>
-              <div className="mt-3"><div className="text-[22px] font-bold leading-none">{d.overview.facultyAssigned}</div><div className="text-[11px] uppercase tracking-wide font-semibold text-[#8B6B60] mt-1">Faculty Assigned</div></div>
+
+            <Card padding="md" style={{ borderLeft: '3px solid var(--heritage)' }} interactive>
+              <div className="flex items-start justify-between">
+                <span
+                  className="w-8 h-8 rounded-[9px] flex items-center justify-center"
+                  style={{ background: 'var(--ink-08)', color: 'var(--heritage)' }}
+                >
+                  <Users size={15} />
+                </span>
+                <Badge tone="outline">Peak</Badge>
+              </div>
+              <div className="text-[21px] font-bold mt-3 leading-none">{largestBatch?.total ?? '—'}</div>
+              <div className="text-micro uppercase font-bold mt-1.5" style={{ color: 'var(--ink-55)' }}>
+                Largest cohort · {largestBatch?.year}
+              </div>
             </Card>
           </div>
 
           <div className="grid lg:grid-cols-3 gap-4">
-            <Card className="lg:col-span-2">
+            <Card className="lg:col-span-2" interactive>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2"><BarChart3 size={16}/> Department Comparison</CardTitle>
-                <Badge variant="heritage">Live Data</Badge>
+                <CardTitle sub="Share of each graduating cohort with a current employer on record.">
+                  Cohort outcomes
+                </CardTitle>
+                <Button variant="ghost" size="sm" onClick={() => onTabChange('cohorts')}>
+                  All cohorts
+                </Button>
               </CardHeader>
               <div className="space-y-3">
-                {d.insights.deptComparison.map(dep=>(
-                  <div key={dep.dept} className="flex items-center gap-3">
-                    <div className="w-14 text-[12px] font-bold">{dep.dept}</div>
-                    <div className="flex-1 h-3 bg-[#FBF6F1] border border-[#E7D2C0] rounded-full overflow-hidden">
-                      <div className={`h-full rounded-full ${dep.dept==='CSE'?'bg-[#6B1029]':'bg-[#D5B89F]'}`} style={{width:`${dep.rate}%`}} />
-                    </div>
-                    <div className="w-12 text-[12px] font-bold text-right">{dep.rate}%</div>
-                  </div>
+                {decade.map((b, i) => (
+                  <RankRow
+                    key={b.year}
+                    label={b.year}
+                    count={b.rate}
+                    max={100}
+                    value={`${b.rate}% · ${b.placed}/${b.total}`}
+                    tone={b.rate >= recentRate ? 'gold' : 'heritage'}
+                    index={i}
+                  />
                 ))}
               </div>
-              <div className="mt-5 p-3 bg-[#FBEAF0] border border-[#E7B0C0] rounded-[12px]">
-                <div className="font-bold text-[12px] text-[#6B1029] uppercase flex items-center gap-1"><Target size={12}/> AI Insight</div>
-                <div className="text-[12px] text-[#5A3A3A] mt-1 leading-snug">{d.insights.aiPrediction}</div>
+              <div
+                className="mt-5 rounded-[12px] p-3.5"
+                style={{ background: 'var(--ink-05)', border: '1px solid var(--ink-12)' }}
+              >
+                <div className="text-micro font-bold uppercase" style={{ color: 'var(--heritage)' }}>
+                  Reading this chart
+                </div>
+                <p className="text-[12.5px] mt-1.5 leading-snug" style={{ color: 'var(--ink-70)' }}>
+                  Recent cohorts trail older ones because alumni who graduated last year have had
+                  less time to register a role on LinkedIn — the dip is reporting lag, not
+                  necessarily an outcomes drop.
+                </p>
               </div>
             </Card>
 
             <div className="space-y-4">
-              <Card>
-                <CardHeader><CardTitle>Top Performers</CardTitle><Badge variant="success">Dream Placed</Badge></CardHeader>
-                <div className="space-y-2.5">
-                  {d.performance.topPerformers.map(st=>(
-                    <div key={st.roll} className="border border-[#E7D2C0] rounded-[10px] p-2.5 flex gap-2.5 items-center bg-white hover:border-[#6B1029] transition-colors">
-                      <img src={`https://i.pravatar.cc/100?img=${Math.floor(Math.random()*40)+5}`} className="w-9 h-9 rounded-full border border-[#E7D2C0] shrink-0" alt="student"/>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-bold text-[12px] truncate">{st.name}</div>
-                        <div className="text-[11px] text-[#8B6B60] truncate">{st.roll} • {st.cgpa} CGPA • {st.package}</div>
-                      </div>
-                      <Badge variant="gold">{st.status}</Badge>
-                    </div>
+              <Card interactive>
+                <CardHeader>
+                  <CardTitle sub="Graduates by discipline in the export.">Department split</CardTitle>
+                </CardHeader>
+                <div className="space-y-3">
+                  {departments.map((d, i) => (
+                    <RankRow
+                      key={d.short}
+                      label={d.short}
+                      count={d.majors}
+                      max={departments[0].majors}
+                      value={`${d.majors} · ${d.share}%`}
+                      index={i}
+                    />
                   ))}
                 </div>
               </Card>
-              <Card>
-                <CardHeader><CardTitle>Skills Gap Alert</CardTitle><Badge variant="danger">Action Needed</Badge></CardHeader>
-                <div className="space-y-2">
-                  {d.performance.skillsGap.map(sg=>(
-                    <div key={sg.skill} className="flex justify-between items-center p-2 bg-[#FBF6F1] border border-[#E7D2C0] rounded-[10px]">
-                      <div><div className="font-semibold text-[12px]">{sg.skill}</div><div className="text-[11px] text-[#8B6B60]">{sg.weakCount} students weak</div></div>
-                      <Badge variant={sg.priority==='High'?'danger':'warning'}>{sg.priority}</Badge>
-                    </div>
+              <Card interactive>
+                <CardHeader>
+                  <CardTitle sub="Career stage reached across the network.">Seniority reached</CardTitle>
+                </CardHeader>
+                <div className="space-y-3">
+                  {seniority.slice(0, 5).map((s, i) => (
+                    <RankRow
+                      key={s.name}
+                      label={s.name.charAt(0).toUpperCase() + s.name.slice(1)}
+                      count={s.count}
+                      max={seniority[0].count}
+                      tone="gold"
+                      index={i}
+                    />
                   ))}
-                  <Button variant="heritage" size="sm" className="w-full mt-1"><BookOpen size={14}/> Schedule Remedial</Button>
                 </div>
               </Card>
             </div>
@@ -121,143 +255,215 @@ export default function HODDashboard({ activeTab, onTabChange }: { activeTab: st
         </div>
       )}
 
-      {tab === 'performance' && (
+      {/* ----------------------------------------------------------- cohorts */}
+      {activeTab === 'cohorts' && (
         <div className="space-y-4 animate-fadeUp">
-          <h2 className="font-['Libre_Baskerville'] text-[20px] font-bold">Student Performance Overview</h2>
+          <SectionHead
+            title="Cohort outcomes"
+            sub={`Every graduating batch on record, ${batchOutcomes[batchOutcomes.length - 1]?.year}–${batchOutcomes[0]?.year}.`}
+          />
+          <Card padding="none" className="overflow-hidden">
+            <div className="scroll-x">
+              <table className="w-full min-w-[620px] text-[12.5px]">
+                <thead>
+                  <tr style={{ background: 'var(--surface-sunk)', borderBottom: '1px solid var(--border)' }}>
+                    {['Batch', 'Graduates', 'With employer', 'Rate', 'Distribution'].map((h) => (
+                      <th
+                        key={h}
+                        className="text-left py-2.5 px-4 text-micro font-bold uppercase"
+                        style={{ color: 'var(--ink-55)' }}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {batchOutcomes.map((b, i) => (
+                    <tr
+                      key={b.year}
+                      style={{ borderBottom: '1px solid var(--border-soft)' }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--ink-05)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                    >
+                      <td className="py-2.5 px-4 font-bold">{b.year}</td>
+                      <td className="py-2.5 px-4" style={{ color: 'var(--ink-70)' }}>
+                        {b.total}
+                      </td>
+                      <td className="py-2.5 px-4" style={{ color: 'var(--ink-70)' }}>
+                        {b.placed}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <Badge tone={b.rate >= recentRate ? 'gold' : 'outline'}>{b.rate}%</Badge>
+                      </td>
+                      <td className="py-2.5 px-4 min-w-[160px]">
+                        <Meter value={b.rate} tone={b.rate >= recentRate ? 'gold' : 'heritage'} delay={i * 30} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------- departments */}
+      {activeTab === 'departments' && (
+        <div className="space-y-4 animate-fadeUp">
+          <SectionHead
+            title="Departments"
+            sub="Disciplines grouped from the majors recorded on each alumnus's education history."
+          />
+          <div className="flex gap-1.5 flex-wrap">
+            {departments.map((d) => {
+              const on = dept === d.short;
+              return (
+                <button
+                  key={d.short}
+                  onClick={() => setDept(d.short)}
+                  className="px-3 py-1.5 rounded-full text-[12px] font-bold transition-all duration-300 hover:-translate-y-0.5"
+                  style={{
+                    background: on ? 'var(--heritage)' : 'var(--surface)',
+                    color: on ? 'var(--on-heritage)' : 'var(--ink-70)',
+                    border: `1px solid ${on ? 'var(--heritage)' : 'var(--border)'}`,
+                  }}
+                >
+                  {d.short} · {d.majors}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="grid lg:grid-cols-2 gap-4">
             <Card>
-              <CardHeader><CardTitle>Top Performers</CardTitle><Badge variant="gold">3+ Offers</Badge></CardHeader>
+              <CardHeader>
+                <CardTitle sub="Relative size of each discipline in the graduate body.">
+                  All departments
+                </CardTitle>
+              </CardHeader>
               <div className="space-y-3">
-                {d.performance.topPerformers.map(st=>(
-                  <div key={st.roll} className="border-[1.5px] border-[#E7D2C0] rounded-[12px] p-3 bg-white">
-                    <div className="flex justify-between"><span className="font-bold text-[13px]">{st.name}</span><Badge variant="success">{st.offers} Offers</Badge></div>
-                    <div className="text-[11px] text-[#8B6B60] mt-1">{st.roll} • CGPA {st.cgpa} • {st.package}</div>
-                    <div className="text-[11px] text-[#6B1029] font-semibold mt-1">Status: {st.status}</div>
-                  </div>
+                {departments.map((d, i) => (
+                  <RankRow
+                    key={d.short}
+                    label={d.dept}
+                    count={d.majors}
+                    max={departments[0].majors}
+                    value={`${d.share}%`}
+                    tone={d.short === dept ? 'gold' : 'heritage'}
+                    index={i}
+                  />
                 ))}
               </div>
             </Card>
+
             <Card>
-              <CardHeader><CardTitle>Placement Funnel</CardTitle><Badge variant="heritage">CSE Dept</Badge></CardHeader>
-              <div className="space-y-3">
-                {[
-                  { stage: 'Eligible', count: 120, pct: 100 },
-                  { stage: 'Applied', count: 118, pct: 98 },
-                  { stage: 'Shortlisted', count: 82, pct: 68 },
-                  { stage: 'Interviewed', count: 64, pct: 53 },
-                  { stage: 'Placed', count: 107, pct: 89 },
-                ].map(f=>(
-                  <div key={f.stage} className="flex items-center gap-3">
-                    <div className="w-[90px] text-[12px] font-semibold">{f.stage}</div>
-                    <div className="flex-1 h-2.5 bg-[#FBF6F1] border border-[#E7D2C0] rounded-full overflow-hidden"><div className="h-full bg-[#6B1029]" style={{width:`${f.pct}%`}}/></div>
-                    <div className="w-8 text-[12px] font-bold text-right">{f.count}</div>
-                  </div>
-                ))}
-              </div>
+              <CardHeader>
+                <CardTitle sub={`Exact major strings recorded for ${dept}.`}>
+                  {departments.find((d) => d.short === dept)?.dept ?? dept}
+                </CardTitle>
+                <Badge tone="gold">{deptMajors.reduce((s, m) => s + m.count, 0)}</Badge>
+              </CardHeader>
+              {deptMajors.length ? (
+                <div className="space-y-3">
+                  {deptMajors.map((m, i) => (
+                    <RankRow key={m.name} label={m.name} count={m.count} max={deptMajors[0].count} index={i} />
+                  ))}
+                </div>
+              ) : (
+                <Empty title="No majors recorded for this department" />
+              )}
             </Card>
           </div>
         </div>
       )}
 
-      {tab === 'at-risk' && (
+      {/* -------------------------------------------------------- curriculum */}
+      {activeTab === 'curriculum' && (
         <div className="space-y-4 animate-fadeUp">
-          <div className="flex flex-col sm:flex-row justify-between gap-3">
-            <h2 className="font-['Libre_Baskerville'] text-[20px] font-bold">At-Risk Students • Intervention Needed</h2>
-            <Badge variant="danger">{d.performance.atRisk.length} Students</Badge>
-          </div>
-          <div className="grid gap-3">
-            {d.performance.atRisk.map(st=>(
-              <Card key={st.roll} className="border-l-[4px] border-l-[#C17A22] flex flex-col lg:flex-row gap-4 justify-between">
-                <div className="flex gap-3 min-w-0 flex-1">
-                  <div className="w-11 h-11 rounded-full bg-[#FDF3E0] border border-[#E7D39A] flex items-center justify-center text-[#8A5A12] font-bold shrink-0">{st.name[0]}</div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-[14px]">{st.name} <span className="font-normal text-[#8B6B60] text-[12px]">• {st.roll} • CGPA {st.cgpa} • {st.backlogs} Backlogs</span></div>
-                    <div className="text-[12px] text-[#7A1E2E] bg-[#FDE8EA] border border-[#F0A8B0] inline-flex px-2 py-0.5 rounded-full mt-1">Gap: {st.gap}</div>
-                    <div className="text-[11px] text-[#8B6B60] mt-2">Mentor: {st.mentor} • Last Meeting: 3 days ago</div>
-                  </div>
-                </div>
-                <div className="flex gap-2 shrink-0 w-full lg:w-auto">
-                  <Button variant="ghost" size="sm" className="flex-1 lg:flex-none">View Profile</Button>
-                  <Button variant="heritage" size="sm" className="flex-1 lg:flex-none">Assign Support</Button>
+          <SectionHead
+            title="Curriculum signal"
+            sub={`What ${compact(networkSummary.alumni)} graduates actually list as their skills — evidence for what the syllabus should weight.`}
+          />
+          <div className="grid lg:grid-cols-2 gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle sub="Ranked by how many alumni list each skill.">Most-held skills</CardTitle>
+                <Badge tone="heritage">{compact(networkSummary.skills)} total</Badge>
+              </CardHeader>
+              <div className="space-y-3">
+                {networkSkills.slice(0, 16).map((s, i) => (
+                  <RankRow
+                    key={s.name}
+                    label={s.name}
+                    count={s.count}
+                    max={networkSkills[0].count}
+                    value={`${s.count} · ${pct(s.count, networkSummary.alumni)}%`}
+                    index={i}
+                  />
+                ))}
+              </div>
+            </Card>
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle sub="Sectors graduates end up in.">Industry destinations</CardTitle>
+                </CardHeader>
+                <div className="space-y-3">
+                  {industries.slice(0, 8).map((ind, i) => (
+                    <RankRow key={ind.name} label={ind.name} count={ind.count} max={industries[0].count} tone="gold" index={i} />
+                  ))}
                 </div>
               </Card>
-            ))}
-          </div>
-          <Card className="bg-[#FDF6DF] border-[#E7D39A]">
-            <div className="font-bold text-[14px] flex items-center gap-2"><Target size={16}/> Remedial Action Plan</div>
-            <div className="text-[12px] text-[#7A5F10] mt-2 leading-snug">AI Recommended: Conduct 3-week intensive DSA + System Design bootcamp for 13 at-risk students. Assign 1:1 faculty mentoring. Schedule mock interviews with TPO team. Target: 80% of at-risk to placement by Jan end.</div>
-            <Button variant="gold" size="sm" className="mt-3">Create Action Plan</Button>
-          </Card>
-        </div>
-      )}
-
-      {tab === 'approvals' && (
-        <div className="space-y-4 animate-fadeUp">
-          <h2 className="font-['Libre_Baskerville'] text-[20px] font-bold">HOD Approvals</h2>
-          <div className="grid gap-3">
-            {d.approvals.map(ap=>(
-              <Card key={ap.id} className="flex flex-col sm:flex-row justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap"><span className="font-bold text-[13px]">{ap.type}</span><Badge variant={ap.status==='Pending'?'warning':ap.status==='Approved'?'success':'neutral'}>{ap.status}</Badge><span className="text-[11px] text-[#8B6B60]">{ap.date}</span></div>
-                  <div className="text-[12px] text-[#6B4C4A] mt-1">{ap.student} • {ap.company}</div>
-                </div>
-                <div className="flex gap-2 shrink-0">
-                  <Button variant="ghost" size="sm">Review</Button>
-                  <Button variant={ap.status==='Pending'?'heritage':'ghost'} size="sm">{ap.status==='Pending'?'Approve':'View'}</Button>
+              <Card>
+                <CardHeader>
+                  <CardTitle sub="Job families graduates move into.">Function mix</CardTitle>
+                </CardHeader>
+                <div className="space-y-3">
+                  {functions.slice(0, 6).map((f, i) => (
+                    <RankRow key={f.name} label={f.name} count={f.count} max={functions[0].count} index={i} />
+                  ))}
                 </div>
               </Card>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === 'faculty' && (
-        <div className="space-y-4 animate-fadeUp">
-          <h2 className="font-['Libre_Baskerville'] text-[20px] font-bold">Faculty Mentors</h2>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {d.faculty.map(fc=>(
-              <Card key={fc.name} hover padding="lg">
-                <div className="flex items-center gap-3">
-                  <img src={`https://i.pravatar.cc/100?img=${Math.floor(Math.random()*30)+10}`} className="w-10 h-10 rounded-full border border-[#E7D2C0]" alt="faculty"/>
-                  <div className="min-w-0 flex-1"><div className="font-bold text-[13px] truncate">{fc.name}</div><div className="text-[11px] text-[#8B6B60]">Mentor • CSE</div></div>
-                  <Badge variant="heritage">{fc.assigned} Stud</Badge>
-                </div>
-                <div className="grid grid-cols-3 gap-2 mt-4 text-center">
-                  <div className="bg-[#FBF6F1] border border-[#E7D2C0] rounded-[10px] p-2"><div className="font-bold">{fc.assigned}</div><div className="text-[10px] text-[#8B6B60]">Assigned</div></div>
-                  <div className="bg-[#E4F2E8] border border-[#B8D9C2] rounded-[10px] p-2"><div className="font-bold text-[#2F5A3D]">{fc.placed}</div><div className="text-[10px] text-[#2F5A3D]">Placed</div></div>
-                  <div className="bg-[#FDF6DF] border border-[#E7D39A] rounded-[10px] p-2"><div className="font-bold">{fc.pending}</div><div className="text-[10px] text-[#8B6B60]">Pending</div></div>
-                </div>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === 'circulars' && (
-        <div className="space-y-4 animate-fadeUp">
-          <h2 className="font-['Libre_Baskerville'] text-[20px] font-bold">Department Circulars</h2>
-          <div className="space-y-3">
-            {d.circulars.map(ci=>(
-              <Card key={ci.id} className="flex gap-3">
-                <div className="w-10 h-10 rounded-[10px] bg-[#6B1029] text-white flex items-center justify-center shrink-0"><FileText size={18}/></div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-[13px]">{ci.title}</div>
-                  <div className="text-[11px] text-[#8B6B60] mt-1 flex gap-3 flex-wrap"><span>{ci.date}</span><span>• {ci.audience}</span><Badge variant={ci.priority==='High'?'danger':'warning'}>{ci.priority}</Badge></div>
-                </div>
-                <Button variant="ghost" size="sm" className="shrink-0">View</Button>
-              </Card>
-            ))}
-          </div>
-          <Card className="bg-gradient-to-br from-[#6B1029] to-[#8B1A3A] text-white border-[#6B1029]">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#C9A227] flex items-center justify-center text-[#2D1A1E] font-bold">✦</div>
-              <div><div className="font-bold">Create New Circular</div><div className="text-[12px] text-[#F9DDBB] mt-0.5">Broadcast to all CSE students • Push to Linksi App • Email notification</div></div>
             </div>
-            <Button variant="gold" size="sm" className="mt-3 w-full sm:w-auto">+ New Circular</Button>
-          </Card>
+          </div>
         </div>
       )}
 
+      {/* --------------------------------------------------------- employers */}
+      {activeTab === 'employers' && (
+        <div className="space-y-4 animate-fadeUp">
+          <SectionHead
+            title="Employer pipeline"
+            sub={`${recruiters.length} organisations employ graduates of this institute.`}
+          />
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {recruiters.slice(0, 24).map((c) => (
+              <Card key={c.name} interactive>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex gap-2.5 min-w-0">
+                    <Crest label={c.name.slice(0, 2).toUpperCase()} size={36} tone="outline" />
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-bold truncate" title={c.name}>
+                        {c.name}
+                      </div>
+                      <div className="text-tiny truncate mt-0.5" style={{ color: 'var(--ink-55)' }}>
+                        {c.industry || 'Industry not listed'}
+                      </div>
+                    </div>
+                  </div>
+                  <Badge tone={c.tier === 'Flagship' ? 'gold' : 'outline'}>{c.alumni}</Badge>
+                </div>
+                {c.titles.length ? (
+                  <div className="mt-3">
+                    <Chips items={c.titles.slice(0, 3).map((t) => t.name)} max={3} />
+                  </div>
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

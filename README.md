@@ -1,107 +1,180 @@
-# Linksi — Heritage Prototype (HOD / TPO / Student)
+# Linksi — Where Expertise Meets Connectivity
 
-> Where Expertise Meets Connectivity — rebuilt frontend with fixed CSS, heritage branding, and static prototype data.
+A placement portal that reads its intelligence from an institute's **real alumni
+LinkedIn network** instead of sample data. Three dashboards — Student, TPO, HOD —
+over one shared dataset of **1,563 alumni across 854 employers**.
 
-## 🎨 Brand System
-- **#6B1029 Heritage Maroon** — primary brand, headers, CTAs
-- **#C9A227 Gold** — accent, highlights, success states
-- **#FBF6F1 Warm Cream** — soft background
-- **#E7D2C0 Warm Border/Divider** — borders, dividers
-
-Typography: **Libre Baskerville** (headings, logo) + **Libre Franklin** (body, UI) — applied globally. Libro font style throughout.
-
-## ✅ What was Fixed
-
-### 1. Only 3 Dashboards (Requirement)
-- Removed 29 other dashboards/modules, admin, executive, 60+ unused components.
-- Kept only:
-  - **HOD Executive Suite** — Dept performance, placement rate 89.2%, at-risk students, approvals, faculty mentors, circulars
-  - **TPO Command Center** — Drives, students, companies, approval queue, analytics, inbox
-  - **Student Portal** — Overview, jobs, applications, interviews, resume & skills, alumni connect
-- All dashboards work with static prototype data, no API calls needed.
-
-### 2. CSS Bugs Fixed
-- **Box size increase bug**: Added global `box-sizing: border-box !important`, `max-width:100%`, `min-width:0` guards on flex/grid children, `overflow-wrap: break-word`, image `max-width:100%`.
-- Cards: `linksi-card` class with fixed padding, border 1.5px warm border, radius 14px, shadow-sm, overflow hidden.
-- Inputs: 100% width, box-sizing border-box, fixed height 44px.
-- Layout: `container-heritage` max 1440px, responsive padding, no horizontal scroll, `overflow-x:hidden`.
-- Heritage utilities: `.bg-heritage`, `.bg-gold`, `.btn-heritage`, etc.
-
-### 3. Color Combo Applied EVERYWHERE
-- `globals.css` defines `--heritage-maroon`, `--gold`, `--cream`, `--warm-border` as CSS variables.
-- All components use heritage palette, no more random blue/indigo.
-- Buttons, badges, cards, header, sidebar all themed.
-
-### 4. Font Style
-- Google Fonts: Libre Baskerville (400,700) + Libre Franklin (300-800).
-- `body` uses Libre Franklin, `h1-h4` use Libre Baskerville !important.
-- Applied to all: p, span, div, button, input, etc.
-
-### 5. Removed Unwanted Files
-Deleted:
-- `docs/`, `filess/`, `archit/`, `newarch/`, `newfiles/`, `.kiro/`, `dist/`, `kumuda.png`, `kumudalogo.png`, `test.html`, all MD docs, schemas, .sql, `scripts/`, `guidelines/`, `ADMIN_*.md`, 60+ modules, admin, charts, figma components, old dashboards.
-
-Kept minimal:
-```
-src/
-  main.tsx
-  styles/
-    index.css
-    globals.css
-  app/
-    App.tsx
-    contexts/AuthContext.tsx
-    data/staticData.ts
-    components/
-      auth/LoginScreen.tsx
-      layout/LinksiLayout.tsx
-      dashboards/
-        StudentDashboard.tsx
-        TPODashboard.tsx
-        HODDashboard.tsx
-      ui/
-        card.tsx, button.tsx, badge.tsx, input.tsx
-```
-
-## 🔐 Prototype Auth (Static)
-No backend needed. LocalStorage persistence.
-
-- Student: `student@linksi.edu / student123` or click Student demo button
-- TPO: `tpo@linksi.edu / tpo123`
-- HOD: `hod@linksi.edu / hod123`
-- You can also type any email containing `student`, `tpo`, `hod` and password >=3 chars to quick login by role.
-
-## 📦 Static Data
-`src/app/data/staticData.ts` contains:
-- `studentStatic` — profile, stats, applications, jobs, interviews, timeline, alumni
-- `tpoStatic` — overview, drives, students, companies, approvals, analytics branchWise + monthly, inbox
-- `hodStatic` — overview, performance top/atRisk/skillsGap, approvals, circulars, faculty, insights deptComparison + AI prediction
-
-All dashboards read from this file — prototype purpose, no fetch.
-
-## 🔗 LinkedIn DB Access Slot
-- Alumni tab in Student dashboard has LinkedIn sync CTA ready.
-- Code comment: you have LinkedIn DB access — integrate via `linkedinIntegration` hook when ready.
-- Design already supports 1200+ alumni import.
-
-## 🚀 Running
 ```bash
-npm i
-npm run dev   # starts on http://localhost:5173
-npm run build # production build, output dist/
+npm install
+npm run dev       # http://localhost:5173
+npm run verify    # typecheck + build + render smoke test
 ```
-
-## 📸 Features Per Dashboard
-
-**Student:** Progress timeline, upcoming interviews, applications list, recommended jobs with eligibility badge, skills overview with verified tags, job detail modal with match score 85%, resume ATS 82%, AI feedback, alumni mentorship.
-
-**TPO:** Hero with live badges, stats cards, active drives table with eligible/applied bar, pending approvals with approve/reject, branch placement bars, drives filter Dream/Regular/Mass, students table search, companies grid, analytics monthly & branch, inbox unread indicator.
-
-**HOD:** Executive summary with AI prediction, 4 KPI cards (total, highest offer 32 LPA Google, at-risk, faculty), dept comparison bar, top performers, skills gap alert, placement funnel, at-risk intervention cards with mentor, approvals queue, faculty mentors assigned/placed/pending, circulars with priority.
-
-## 🛠 Tech
-- React 18, Vite 6, Tailwind 4, lucide-react
-- No heavy MUI, emotion stripped — reduces bundle from 500kb to 239kb JS, 40kb CSS.
 
 ---
-Built for prototype demonstration — all interactive, no external API needed.
+
+## The data
+
+Everything the app displays is counted from `filess/sasi.json`, a LinkedIn export
+for Sasi Institute of Technology & Engineering.
+
+| | |
+|---|---|
+| Alumni profiles | 1,563 |
+| With a current employer | 1,296 (82.9%) |
+| Distinct employers | 854 |
+| Distinct skills | 3,992 |
+| Locations | 255 |
+| Graduating batches | 2001 – 2028 |
+| Largest employers | TCS 50 · Wipro 36 · Infosys 31 · Cognizant 19 · HCLTech 17 |
+
+### Pipeline
+
+```
+filess/sasi.json          raw export, 11 MB, gitignored (contains emails)
+        │
+        ▼  npm run data          scripts/processLinkedIn.mjs
+src/app/data/linkedinProcessed.json   262 KB, PII-stripped, committed
+        │
+        ▼
+src/app/data/linkedin.ts       typed access layer — the app's only data source
+```
+
+The generator is **deterministic** (no `Math.random`, no `Date.now`) and
+**never reads the email fields**. Alumni rows ship as index tuples against a
+shared string pool, which halves the payload — `linkedin.ts` rehydrates them.
+
+Run `npm run data:report` to print the full distribution tables.
+
+### No invented data
+
+A LinkedIn export contains no salary, CGPA, application status or interview
+schedule. Rather than fabricate those, the app surfaces what the export
+genuinely proves:
+
+| Instead of a made-up… | The app shows |
+|---|---|
+| "₹32 LPA package" | Employer headcount band, industry, alumni footprint |
+| "92% match score" | Skill overlap weighted by real demand across the network, with the matched and missing skills listed |
+| "Applied / Shortlisted / Offer" | Tracked opportunities, and the alumni who can actually refer you |
+| Faculty mentor names | 818 alumni at senior level or above with a reachable public profile |
+| Placement-rate targets | Share of each graduating cohort with a verified employer |
+
+Employer tiers (Flagship / Core / Emerging) are derived from alumni footprint
+plus verified headcount — not assigned by hand.
+
+---
+
+## Design system
+
+**Exactly four colours.** Every other value in the stylesheet is one of these
+four composited over another at a stated ratio; there is no fifth hue anywhere
+in the app.
+
+| Token | Hex | Role |
+|---|---|---|
+| `--heritage` | `#6B1029` | ink, primary, chrome |
+| `--gold` | `#C9A227` | accent, emphasis |
+| `--cream` | `#FBF6F1` | canvas |
+| `--border` | `#E7D2C0` | dividers, hairlines |
+
+Derived scales — each one verified as a true composite:
+
+```
+--ink-70   #965565   heritage 70% over cream      5.2:1   AA body
+--ink-55   #AC757F   heritage 56% over cream      3.5:1   AA large / meta
+--ink-08   #EFE4E1   heritage  8% over cream      surface tint
+--gold-ink #856B1A   gold 66% over black          4.8:1   AA body
+--gold-12  #F5EDD9   gold 12% over cream          surface tint
+--border-strong #D7B9AC  border 87% + heritage 13%
+--heritage-warm #7C2A29  heritage 82% + gold 18%  gradient partner
+```
+
+Because the palette has no green or red, status is carried by **gold vs.
+heritage** rather than by hue — which also keeps the UI legible to
+colour-blind users. Every text token meets WCAG AA on all three surfaces.
+
+Components reference tokens only; the sole literal hex values in the whole
+`src/**/*.tsx` tree are the four swatch chips on the login screen.
+
+### Typography
+
+**Libre Baskerville** on every element. Tailwind v4 resolves its defaults from
+`@theme`, so `--font-sans`, `--font-serif` and `--default-font-family` are all
+overridden — nothing can silently fall back to a system sans. The webfont is
+loaded via `<link>` in `index.html` (a nested `@import` inside the stylesheet is
+dropped by the bundler — an easy bug to miss).
+
+Baskerville runs wide at small sizes, so `.text-micro` and `.text-tiny` add
+compensating letter-spacing.
+
+### Motion
+
+| | |
+|---|---|
+| Cards | `translateY(-3px)` + shadow, gold→heritage hairline wipes in on hover |
+| Buttons | Lift, centre-blooming ripple, gold shimmer sweep on primary |
+| Badges | `scale(1.06)` |
+| Meters | Grow from zero, staggered by row index |
+| Lists | `.stagger` fades children in sequence |
+| Nav | Active item slides 2px and gains a gold icon |
+| Live dot | Pulsing ring |
+
+All of it collapses under `prefers-reduced-motion: reduce`.
+
+---
+
+## Dashboards
+
+**Student** — matched opportunities with an explainable score, referral paths
+(prioritising alumni in the same city), skill-gap analysis against real network
+demand, and a searchable directory of all 1,563 profiles. You can switch into
+any profile to see the portal through their data.
+
+**TPO** — employer network with tier filters, searchable talent pool, geographic
+distribution, and analytics on cohort employment, seniority and skill supply.
+Clicking an employer lists the alumni working there with direct LinkedIn links.
+
+**HOD** — cohort outcomes per graduating year, department splits derived from
+recorded majors, curriculum signal from the skills graduates actually hold, and
+the employer pipeline. The cohort chart notes that recent-batch dips are
+reporting lag, not an outcomes drop.
+
+---
+
+## Verification
+
+`npm run smoke` server-renders all 16 screens against the real dataset and
+asserts each one is distinct, non-empty and free of placeholder content:
+
+```
+LOGIN / STUDENT / TPO / HOD      16 screens rendered
+DATA ASSERTIONS                  1563 alumni · 854 companies · deterministic matching
+RENDERED CONTENT                 no NaN · no undefined · no dummy names · no emails
+PER-TAB UNIQUENESS               all 15 tabs render distinct content
+```
+
+This exists because an empty dashboard renders perfectly happily — the smoke
+test is what catches it.
+
+Build output: **489 KB JS (160 KB gzip), 29 KB CSS (7 KB gzip)**.
+
+---
+
+## Privacy
+
+`filess/` is **gitignored**. The raw export contains 195 personal and work email
+addresses belonging to real people and must not be committed.
+
+The generated `linkedinProcessed.json` is safe to commit: it contains names,
+public LinkedIn handles, employers and skills — the substance of a public
+profile — and **zero email addresses**. The generator never reads those fields.
+
+> ⚠️ The raw dumps were committed to this repository's **initial commit** before
+> `.gitignore` covered them, so they remain in the public git history even though
+> the working tree no longer tracks them. Removing them requires a history
+> rewrite (`git filter-repo --path filess/ --invert-paths`) plus a force-push,
+> and ideally making the repository private. See the note at the end of the PR.
+
+## Stack
+
+React 18 · Vite 6 · Tailwind 4 · TypeScript (strict) · lucide-react. No UI kit.

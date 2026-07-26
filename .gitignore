@@ -1,4 +1,10 @@
 node_modules
 dist
 .env
+.DS_Store
 
+# Raw LinkedIn export — real people, including email addresses.
+# Never commit these. The app reads src/app/data/linkedinProcessed.json,
+# which is generated from them with all PII stripped.
+filess/
+*.linkedin.raw.json
