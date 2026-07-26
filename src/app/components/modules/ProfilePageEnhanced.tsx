@@ -10,6 +10,8 @@ import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
+import { EvidenceVault } from './EvidenceVault';
+import { ShieldCheck } from 'lucide-react';
 
 interface LinkedInData {
   connections: number;
@@ -32,7 +34,7 @@ interface CompanyMatch {
 
 export const ProfilePage: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'skills' | 'opportunities'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'skills' | 'evidence' | 'opportunities'>('overview');
 
   // Simulated LinkedIn data (in real app, fetch from LinkedIn API)
   const linkedInData: LinkedInData = {
@@ -309,16 +311,17 @@ export const ProfilePage: React.FC = () => {
       </motion.div>
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-[rgb(var(--color-border))]">
+      <div className="flex gap-2 border-b border-[rgb(var(--color-border))] overflow-x-auto">
         {[
           { id: 'overview', label: 'Overview', icon: BarChart3 },
+          { id: 'evidence', label: 'Evidence Vault', icon: ShieldCheck },
           { id: 'skills', label: 'Skills Analysis', icon: Code },
           { id: 'opportunities', label: 'Job Opportunities', icon: Target }
         ].map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
-            className={`flex items-center gap-2 px-4 py-3 border-b-2 transition-all ${
+            className={`flex items-center gap-2 px-4 py-3 border-b-2 transition-all whitespace-nowrap ${
               activeTab === tab.id
                 ? 'border-[rgb(var(--color-primary))] text-[rgb(var(--color-primary))]'
                 : 'border-transparent text-[rgb(var(--color-text-secondary))] hover:text-[rgb(var(--color-text-primary))]'
@@ -473,6 +476,10 @@ export const ProfilePage: React.FC = () => {
             </div>
           </Card>
         </div>
+      )}
+
+      {activeTab === 'evidence' && (
+        <EvidenceVault userId={user?.id || 'u505'} />
       )}
 
       {activeTab === 'opportunities' && (

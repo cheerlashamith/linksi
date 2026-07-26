@@ -1,0 +1,200 @@
+LINKSI SKYLYNX — STUDENT CAREER COMMAND CENTER
+Version 1.0 | Connected student experience
+
+PURPOSE
+Replace disconnected student pages with one career operating view. The student sees what changed, what requires action, why the system recommends it, and what is under their control.
+
+============================================================
+1. COMMAND CENTER LAYOUT
+============================================================
+
+Top bar:
+- profile verification;
+- data freshness;
+- privacy shortcut;
+- notification center;
+- active institution.
+
+Primary sections:
+1. Today and next actions
+2. Placement journey timeline
+3. Opportunity radar
+4. Application board
+5. Evidence and skill gaps
+6. Interview readiness
+7. Mentorship
+8. Upcoming deadlines
+9. Trust and data usage
+
+============================================================
+2. TODAY AND NEXT ACTIONS
+============================================================
+
+Prioritized tasks:
+- application deadline;
+- document missing;
+- interview preparation;
+- score dispute response;
+- mentorship meeting;
+- consent decision;
+- resume review;
+- official TPO notice.
+
+Each task shows:
+- why it matters;
+- source;
+- deadline;
+- estimated effort;
+- consequence of waiting;
+- action button.
+
+No artificial streaks or points.
+
+============================================================
+3. PLACEMENT JOURNEY TIMELINE
+============================================================
+
+Timeline events:
+- profile verified;
+- skill evidence added;
+- job saved;
+- application submitted;
+- shortlist received;
+- interview scheduled;
+- mentorship session completed;
+- offer received;
+- offer accepted.
+
+Every event has source, timestamp, status, and privacy scope. The student can filter by job, company, skill, or date.
+
+============================================================
+4. OPPORTUNITY RADAR
+============================================================
+
+Sections:
+- strong verified matches;
+- eligible but incomplete evidence;
+- skill-building opportunities;
+- saved searches;
+- company interest signals;
+- closing soon.
+
+Job cards show score breakdown, evidence labels, freshness, deadline, source, and action.
+
+============================================================
+5. APPLICATION BOARD
+============================================================
+
+Columns:
+Saved, Preparing, Ready to submit, Submitted, Shortlisted, Interview, Offer, Closed.
+
+Application card:
+- company;
+- role;
+- resume version;
+- score at application time;
+- last status update;
+- next action;
+- deadline;
+- contact policy;
+- withdraw/report controls.
+
+The student can compare the current score with the score at application time without rewriting historical records.
+
+============================================================
+6. EVIDENCE AND SKILL GAPS
+============================================================
+
+For a selected target role, show:
+- required skill;
+- current state;
+- evidence;
+- freshness;
+- verification status;
+- next proof action;
+- effect on eligibility if known.
+
+Evidence states are visually distinct. A claimed skill is never presented as verified.
+
+============================================================
+7. INTERVIEW READINESS
+============================================================
+
+Readiness workspace:
+- target role;
+- resume claims to practice;
+- technical gaps;
+- behavioral practice;
+- previous mock sessions;
+- trend chart;
+- private notes;
+- recording and retention controls.
+
+The system uses neutral language: “needs more evidence” or “practice recommended,” never accusations.
+
+============================================================
+8. TRUST PANEL
+============================================================
+
+Always visible entry point:
+- what data feeds recommendations;
+- what is verified;
+- what is self-reported;
+- what is stale;
+- when scores were calculated;
+- query ID;
+- report an issue;
+- revoke connected source.
+
+============================================================
+9. CONSENT-FIRST ACTIONS
+============================================================
+
+Before application:
+- show fields shared;
+- show recipient;
+- show retention policy;
+- show documents;
+- require confirmation.
+
+Before alumni request:
+- show message;
+- show purpose;
+- show student data shared;
+- show whether TPO can view the exchange.
+
+Before public profile:
+- preview public page;
+- select fields;
+- set expiry;
+- publish only after confirmation.
+
+============================================================
+10. MOBILE AND OFFLINE
+============================================================
+
+Mobile priorities:
+- deadlines;
+- application status;
+- interview schedule;
+- official notices;
+- consent requests;
+- score explanation.
+
+Offline behavior:
+- cache read-only timeline and calendar;
+- show last synchronized time;
+- queue non-consequential drafts locally;
+- never submit applications or send messages while offline without reconfirmation.
+
+============================================================
+11. DEMO SCENARIO
+============================================================
+
+A student sees:
+- AsterByte match at 78;
+- SQL evidence missing;
+- deadline in three days;
+- resume version SDE-02 available.
+
+The student adds a project link, reviews the evidence status, sees the score recalculate to 84, opens the resume diff, practices two interview questions, submits the application, and sees the event appear in the timeline. The TPO receives only the authorized operational updates.

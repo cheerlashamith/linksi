@@ -25,7 +25,9 @@ import {
   Settings,
   FileText,
   Lightbulb,
-  X
+  X,
+  ShieldCheck,
+  Send
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -53,142 +55,46 @@ export const MainNavigation: React.FC<MainNavigationProps> = ({ activeModule, on
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const [showSubmenu, setShowSubmenu] = useState(false);
 
-  // Define navigation sections based on role
+  // Define navigation sections based on role - flattened to remove dropdowns
   const getNavigationSections = (): NavSection[] => {
     if (user?.role === 'student') {
       return [
-        {
-          id: 'home',
-          label: 'Dashboard',
-          icon: Home,
-          modules: [
-            { id: 'overview', label: 'Dashboard', icon: Home, description: 'Overview and quick stats' }
-          ]
-        },
-        {
-          id: 'placement-nexus',
-          label: 'Placement Nexus',
-          icon: Briefcase,
-          modules: [
-            { id: 'jobs', label: 'Placement Opportunities', icon: Target, description: 'Browse and apply for jobs' },
-            { id: 'networking', label: 'Industry Connections', icon: Sparkles, description: 'Build professional network' }
-          ]
-        },
-        {
-          id: 'talent-training',
-          label: 'Talent & Training Hub',
-          icon: GraduationCap,
-          modules: [
-            { id: 'skills', label: 'Skill Development', icon: Award, description: 'Enhance your skills' },
-            { id: 'assessments', label: 'Assessments', icon: Target, description: 'Test your knowledge' }
-          ]
-        },
-        {
-          id: 'insight-intelligence',
-          label: 'Insight & Intelligence',
-          icon: TrendingUp,
-          modules: [
-            { id: 'resume-score', label: 'Resume Score Checker', icon: FileText, description: 'Validate resume impact' },
-            { id: 'resume', label: 'AI Profile Analysis', icon: Lightbulb, description: 'AI-powered resume builder' },
-            { id: 'insights', label: 'Insights & Analytics', icon: BarChart3, description: 'Performance & career trends' }
-          ]
-        }
+        { id: 'home', label: 'Dashboard', icon: Home, modules: [{ id: 'overview', label: 'Dashboard', icon: Home, description: 'Overview and quick stats' }] },
+        { id: 'jobs', label: 'Jobs', icon: Target, modules: [{ id: 'jobs', label: 'Placement Opportunities', icon: Target, description: 'Browse and apply for jobs' }] },
+        { id: 'networking', label: 'Networking', icon: Sparkles, modules: [{ id: 'networking', label: 'Industry Connections', icon: Sparkles, description: 'Build professional network' }] },
+        { id: 'student-offers', label: 'Offer Center', icon: Briefcase, modules: [{ id: 'student-offers', label: 'Offer Center', icon: Briefcase, description: 'Manage and accept offers' }] },
+        { id: 'skills', label: 'Skills', icon: Award, modules: [{ id: 'skills', label: 'Skill Development', icon: Award, description: 'Enhance your skills' }] },
+        { id: 'assessments', label: 'Assessments', icon: Target, modules: [{ id: 'assessments', label: 'Assessments', icon: Target, description: 'Test your knowledge' }] },
+        { id: 'resume-score', label: 'Resume Score', icon: FileText, modules: [{ id: 'resume-score', label: 'Resume Score Checker', icon: FileText, description: 'Validate resume impact' }] },
+        { id: 'resume', label: 'AI Profile', icon: Lightbulb, modules: [{ id: 'resume', label: 'AI Profile Analysis', icon: Lightbulb, description: 'AI-powered resume builder' }] },
+        { id: 'insights', label: 'Insights', icon: BarChart3, modules: [{ id: 'insights', label: 'Insights & Analytics', icon: BarChart3, description: 'Performance & career trends' }] }
       ];
     } else if (user?.role === 'tpo') {
-      // TPO Navigation - Dashboard and Alumni
       return [
-        {
-          id: 'home',
-          label: 'Dashboard',
-          icon: Home,
-          modules: [
-            { id: 'overview', label: 'TPO Dashboard', icon: Home, description: 'Placement overview and management' }
-          ]
-        },
-        {
-          id: 'alumni',
-          label: 'Alumni',
-          icon: Users,
-          modules: [
-            { id: 'alumni', label: 'Alumni Management', icon: Users, description: 'Track alumni across companies' }
-          ]
-        },
-        {
-          id: 'students',
-          label: 'Students',
-          icon: GraduationCap,
-          modules: [
-            { id: 'students', label: 'Students Management', icon: GraduationCap, description: 'Track student participation and analytics' }
-          ]
-        },
-        {
-          id: 'companies',
-          label: 'Companies',
-          icon: Building2,
-          modules: [
-            { id: 'companies', label: 'Companies Management', icon: Building2, description: 'Manage company partnerships and recruitment' }
-          ]
-        },
-        {
-          id: 'jobs',
-          label: 'Jobs',
-          icon: Briefcase,
-          modules: [
-            { id: 'jobs', label: 'Jobs Management', icon: Briefcase, description: 'Manage job postings and applications' }
-          ]
-        }
+        { id: 'home', label: 'Dashboard', icon: Home, modules: [{ id: 'overview', label: 'TPO Dashboard', icon: Home, description: 'Placement overview and management' }] },
+        { id: 'alumni', label: 'Alumni', icon: Users, modules: [{ id: 'alumni', label: 'Alumni Management', icon: Users, description: 'Track alumni across companies' }] },
+        { id: 'students', label: 'Students', icon: GraduationCap, modules: [{ id: 'students', label: 'Students Management', icon: GraduationCap, description: 'Track student participation and analytics' }] },
+        { id: 'companies', label: 'Companies', icon: Building2, modules: [{ id: 'companies', label: 'Companies Management', icon: Building2, description: 'Manage company partnerships and recruitment' }] },
+        { id: 'jobs', label: 'Jobs', icon: Briefcase, modules: [{ id: 'jobs', label: 'Jobs Management', icon: Briefcase, description: 'Manage job postings and applications' }] },
+        { id: 'tpo-schedule', label: 'Calendar', icon: Calendar, modules: [{ id: 'tpo-schedule', label: 'Schedule Manager', icon: Calendar, description: 'Manage drives and resolve conflicts' }] },
+        { id: 'tpo-offers', label: 'Offers', icon: FileText, modules: [{ id: 'tpo-offers', label: 'Offer Validation', icon: FileText, description: 'Verify letters and feedback' }] },
+        { id: 'campaigns', label: 'Campaigns', icon: MessageSquare, modules: [{ id: 'campaigns', label: 'Campaigns', icon: MessageSquare, description: 'Compose and preview mass communications' }] },
+        { id: 'approval-queue', label: 'Approval Queue', icon: ShieldCheck, modules: [{ id: 'approval-queue', label: 'Approval Queue', icon: ShieldCheck, description: 'Review and authorize outbound emails' }] }
+      ];
+    } else if (user?.role === 'executive') {
+      return [
+        { id: 'home', label: 'Dashboard', icon: Home, modules: [{ id: 'overview', label: 'Executive Dashboard', icon: Home, description: 'High-level placement intelligence' }] },
+        { id: 'compliance', label: 'Compliance', icon: ShieldCheck, modules: [{ id: 'compliance', label: 'Accreditation & Audits', icon: ShieldCheck, description: 'Institutional data readiness' }] },
+        { id: 'analytics', label: 'Analytics', icon: BarChart3, modules: [{ id: 'analytics', label: 'Advanced Analytics', icon: BarChart3, description: 'Deep dive into cohort performance' }] }
       ];
     } else {
-      // Admin navigation
       return [
-        {
-          id: 'home',
-          label: 'Dashboard',
-          icon: Home,
-          modules: [
-            { id: 'overview', label: 'Admin Dashboard', icon: Home, description: 'Placement metrics and insights' }
-          ]
-        },
-        {
-          id: 'user-management',
-          label: 'Users',
-          icon: Users,
-          modules: [
-            { id: 'user-management', label: 'User Management', icon: Users, description: 'Manage all platform users' }
-          ]
-        },
-        {
-          id: 'role-management',
-          label: 'Roles',
-          icon: Settings,
-          modules: [
-            { id: 'role-management', label: 'Role Management', icon: Settings, description: 'Configure roles and permissions' }
-          ]
-        },
-        {
-          id: 'students-progress',
-          label: 'Students',
-          icon: GraduationCap,
-          modules: [
-            { id: 'students-progress', label: 'Student Progress', icon: GraduationCap, description: 'Track student placement journey' }
-          ]
-        },
-        {
-          id: 'companies',
-          label: 'Companies',
-          icon: Building2,
-          modules: [
-            { id: 'companies', label: 'Companies Management', icon: Building2, description: 'Manage company partnerships' }
-          ]
-        },
-        {
-          id: 'analytics',
-          label: 'Analytics',
-          icon: BarChart3,
-          modules: [
-            { id: 'analytics', label: 'Analytics Dashboard', icon: BarChart3, description: 'Comprehensive placement insights' }
-          ]
-        }
+        { id: 'home', label: 'Dashboard', icon: Home, modules: [{ id: 'overview', label: 'Admin Dashboard', icon: Home, description: 'Placement metrics and insights' }] },
+        { id: 'user-management', label: 'Users', icon: Users, modules: [{ id: 'user-management', label: 'User Management', icon: Users, description: 'Manage all platform users' }] },
+        { id: 'role-management', label: 'Roles', icon: Settings, modules: [{ id: 'role-management', label: 'Role Management', icon: Settings, description: 'Configure roles and permissions' }] },
+        { id: 'students-progress', label: 'Students', icon: GraduationCap, modules: [{ id: 'students-progress', label: 'Student Progress', icon: GraduationCap, description: 'Track student placement journey' }] },
+        { id: 'companies', label: 'Companies', icon: Building2, modules: [{ id: 'companies', label: 'Companies Management', icon: Building2, description: 'Manage company partnerships' }] },
+        { id: 'analytics', label: 'Analytics', icon: BarChart3, modules: [{ id: 'analytics', label: 'Analytics Dashboard', icon: BarChart3, description: 'Comprehensive placement insights' }] }
       ];
     }
   };
@@ -227,30 +133,29 @@ export const MainNavigation: React.FC<MainNavigationProps> = ({ activeModule, on
       // Home
       'overview': 'home',
       
-      // Placement Nexus (Students) and TPO Jobs
-      'jobs': user?.role === 'tpo' ? 'jobs' : 'placement-nexus',
-      'networking': 'placement-nexus',
+      // Students
+      'jobs': 'jobs',
+      'networking': 'networking',
+      'student-offers': 'student-offers',
+      'skills': 'skills',
+      'assessments': 'assessments',
+      'resume-score': 'resume-score',
+      'resume': 'resume',
+      'insights': 'insights',
       
-      // Talent & Training Hub (Students role)
-      'skills': 'talent-training',
-      'assessments': 'talent-training',
-      
-      // Insight & Intelligence
-      'resume-score': 'insight-intelligence',
-      'resume': 'insight-intelligence',
-      'insights': 'insight-intelligence',
-      
-      // Admin specific sections
+      // TPO & Admin specific sections mapped directly to their module ID (since id === module ID in the flattened structure)
       'user-management': 'user-management',
       'role-management': 'role-management',
       'students-progress': 'students-progress',
-      'companies': user?.role === 'admin' ? 'companies' : (user?.role === 'tpo' ? 'companies' : 'placement-nexus'),
-      'analytics': user?.role === 'admin' ? 'analytics' : 'insight-intelligence',
+      'companies': 'companies',
+      'analytics': 'analytics',
       'admin-settings': 'admin-settings',
-      
-      // TPO specific sections
-      'alumni': user?.role === 'tpo' ? 'alumni' : 'placement-nexus',
-      'students': user?.role === 'tpo' ? 'students' : 'talent-training'
+      'alumni': 'alumni',
+      'students': 'students',
+      'campaigns': 'campaigns',
+      'approval-queue': 'approval-queue',
+      'tpo-schedule': 'tpo-schedule',
+      'tpo-offers': 'tpo-offers'
     };
 
     return moduleToSectionMap[activeModule] || 'home';

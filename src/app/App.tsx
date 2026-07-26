@@ -24,6 +24,7 @@ import { AIMockInterview } from './components/modules/AIMockInterview';
 import { ResumeScoreChecker } from './components/modules/ResumeScoreChecker';
 import { InsightsIntelligenceHub } from './components/modules/InsightsIntelligenceHub';
 import { DashboardViewEnhanced } from './components/modules/DashboardViewEnhanced';
+import { ExecutiveDashboard } from './components/modules/ExecutiveDashboard';
 import { AdminDashboard } from './components/modules/AdminDashboard';
 import { ApplicationKanban } from './components/modules/ApplicationKanban';
 import { CalendarView } from './components/modules/CalendarView';
@@ -38,18 +39,26 @@ import { TPOAlumniManagement } from './components/modules/TPOAlumniManagement';
 import { TPOStudentsManagement } from './components/modules/TPOStudentsManagement';
 import { TPOCompaniesManagement } from './components/modules/TPOCompaniesManagement';
 import { TPOJobsManagement } from './components/modules/TPOJobsManagement';
+import { TPOApplicationKanban } from './components/modules/TPOApplicationKanban';
 import { AdminStudentsProgress } from './components/admin/AdminStudentsProgress';
 import { AdminCompaniesManagement } from './components/admin/AdminCompaniesManagement';
 import { AdminAnalytics } from './components/admin/AdminAnalytics';
+import { TPOOutreachCampaigns } from './components/modules/TPOOutreachCampaigns';
+import { TPOApprovalQueue } from './components/modules/TPOApprovalQueue';
+import { TPOScheduleManager } from './components/modules/TPOScheduleManager';
+import { StudentOfferCenter } from './components/modules/StudentOfferCenter';
+import { TPOOfferValidation } from './components/modules/TPOOfferValidation';
+import { CompanyFeedbackForm } from './components/modules/CompanyFeedbackForm';
 import { ToastProvider } from './components/ui/Toast';
 import { HelpCenter } from './components/ui/HelpCenter';
 import { OnboardingTour } from './components/ui/OnboardingTour';
 import { GlobalSearch } from './components/ui/GlobalSearch';
+import { DemoBanner } from './components/ui/DemoBanner';
 import { motion, AnimatePresence } from 'motion/react';
 
 function AppContent() {
   const { user, isAuthenticated } = useAuth();
-  const [authView, setAuthView] = useState<'login' | 'signup'>('login');
+  const [authView, setAuthView] = useState<'login' | 'signup'>('signup');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [activeModule, setActiveModule] = useState('overview');
   
@@ -105,7 +114,7 @@ function AppContent() {
     if (user?.role === 'tpo') {
       switch (activeModule) {
         case 'overview':
-          return <TPODashboard />;
+          return <TPODashboard onNavigate={handleModuleChange} />;
         case 'alumni':
           return <TPOAlumniManagement />;
         case 'students':
@@ -114,12 +123,38 @@ function AppContent() {
           return <TPOCompaniesManagement />;
         case 'jobs':
           return <TPOJobsManagement />;
+        case 'applications':
+          return <TPOApplicationKanban />;
+        case 'campaigns':
+          return <TPOOutreachCampaigns />;
+        case 'approval-queue':
+          return <TPOApprovalQueue />;
+        case 'tpo-schedule':
+          return <TPOScheduleManager />;
+        case 'tpo-offers':
+          return <TPOOfferValidation />;
+        case 'company-feedback':
+          return <CompanyFeedbackForm />;
         case 'settings':
           return <Settings />;
         case 'notifications':
           return <Notifications />;
         default:
           return <TPODashboard />;
+      }
+    }
+
+    // Executive modules
+    if (user?.role === 'executive') {
+      switch (activeModule) {
+        case 'overview':
+          return <ExecutiveDashboard />;
+        case 'settings':
+          return <Settings />;
+        case 'notifications':
+          return <Notifications />;
+        default:
+          return <ExecutiveDashboard />;
       }
     }
 
@@ -167,6 +202,10 @@ function AppContent() {
         return <ResumeScoreChecker />;
       case 'resume':
         return <AIResumeBuilder />;
+      case 'student-offers':
+        return <StudentOfferCenter />;
+      case 'company-feedback':
+        return <CompanyFeedbackForm />;
       case 'resume-builder':
         return <AIResumeBuilder />;
       case 'ai-tools':
@@ -191,6 +230,7 @@ function AppContent() {
   
   return (
     <div className="min-h-screen bg-[rgb(var(--color-background))]">
+      <DemoBanner />
       <div className="w-full max-w-[1920px] mx-auto">
         <Navbar theme={theme} onThemeToggle={toggleTheme} onNavigate={handleModuleChange}>
           <GlobalSearch onNavigate={handleModuleChange} />

@@ -15,7 +15,10 @@ import {
   ArrowLeft,
   Users,
   User,
-  Circle
+  Circle,
+  Bell,
+  AlertTriangle,
+  Info
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -409,6 +412,20 @@ const adminMessages: { [key: string]: Message[] } = {
 export const Notifications: React.FC = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const isExecutive = user?.role === 'executive';
+  
+  const [activeTab, setActiveTab] = useState<'messages' | 'alerts'>('alerts');
+
+  // System Alerts Mock Data
+  const systemAlerts = [
+    { id: 'a1', title: 'Action Required: Accreditation Report', message: 'The NIRF 2025 placement report requires your sign-off by EOD.', type: 'critical', time: '1 hour ago', role: 'executive' },
+    { id: 'a2', title: 'Placement Drive Starting', message: 'The Phase 1 placement drive for Computer Science starts tomorrow at 9 AM.', type: 'info', time: '5 hours ago', role: 'student' },
+    { id: 'a3', title: 'New Job Posted', message: 'Google has posted a new SDE role matching your profile.', type: 'success', time: '1 day ago', role: 'student' },
+    { id: 'a4', title: 'Unusual Conversion Drop', message: 'Mechanical department interview-to-offer ratio dropped 15% WoW.', type: 'warning', time: '2 days ago', role: 'executive' },
+    { id: 'a5', title: 'System Maintenance', message: 'LinkSi will undergo scheduled maintenance this Sunday from 2 AM to 4 AM.', type: 'info', time: '3 days ago', role: 'all' },
+  ];
+  
+  const filteredAlerts = systemAlerts.filter(a => a.role === 'all' || a.role === user?.role || (isAdmin && (a.role === 'student' || a.role === 'executive')));
   
   const [conversations, setConversations] = useState<Conversation[]>(
     isAdmin ? adminConversations : studentConversations
@@ -509,13 +526,37 @@ export const Notifications: React.FC = () => {
         <div className="p-6 border-b border-[rgb(var(--color-border))]">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-black text-[rgb(var(--color-text-primary))]">
-              Messages
+              Inbox
             </h2>
-            {totalUnread > 0 && (
+            {totalUnread > 0 && activeTab === 'messages' && (
               <div className="bg-[rgb(var(--color-primary))] text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">
                 {totalUnread}
               </div>
             )}
+          </div>
+
+          {/* Tabs */}
+          <div className="flex gap-2 mb-4 p-1 bg-[rgb(var(--color-background-secondary))] rounded-lg w-full border border-[rgb(var(--color-border))]">
+            <button 
+              onClick={() => setActiveTab('alerts')}
+              className={`flex-1 py-1.5 text-sm font-bold rounded-md transition-colors flex items-center justify-center gap-2 ${
+                activeTab === 'alerts' 
+                  ? 'bg-[rgb(var(--color-surface))] text-[rgb(var(--color-primary))] shadow-sm' 
+                  : 'text-[rgb(var(--color-text-secondary))] hover:text-[rgb(var(--color-text-primary))]'
+              }`}
+            >
+              <Bell className="w-4 h-4" /> Alerts
+            </button>
+            <button 
+              onClick={() => setActiveTab('messages')}
+              className={`flex-1 py-1.5 text-sm font-bold rounded-md transition-colors flex items-center justify-center gap-2 ${
+                activeTab === 'messages' 
+                  ? 'bg-[rgb(var(--color-surface))] text-[rgb(var(--color-primary))] shadow-sm' 
+                  : 'text-[rgb(var(--color-text-secondary))] hover:text-[rgb(var(--color-text-primary))]'
+              }`}
+            >
+              <MessageSquare className="w-4 h-4" /> Messages
+            </button>
           </div>
           
           {/* Search */}
@@ -530,65 +571,99 @@ export const Notifications: React.FC = () => {
           </div>
         </div>
 
-        {/* Conversations */}
+        {/* List */}
         <div className="flex-1 overflow-y-auto">
-          {filteredConversations.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full p-6 text-center">
-              <MessageSquare className="w-12 h-12 text-[rgb(var(--color-text-tertiary))] mb-3 opacity-50" />
-              <p className="text-sm text-[rgb(var(--color-text-secondary))]">
-                {searchQuery ? 'No conversations found' : 'No messages yet'}
-              </p>
+          {activeTab === 'alerts' ? (
+            <div className="p-2 space-y-2">
+              {filteredAlerts.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full p-6 text-center">
+                  <Bell className="w-12 h-12 text-[rgb(var(--color-text-tertiary))] mb-3 opacity-50" />
+                  <p className="text-sm text-[rgb(var(--color-text-secondary))]">No new alerts</p>
+                </div>
+              ) : (
+                filteredAlerts.map(alert => (
+                  <div key={alert.id} className="p-4 rounded-xl border border-[rgb(var(--color-border))] bg-[rgb(var(--color-background-secondary))] hover:border-[rgb(var(--color-primary))] transition-colors cursor-default">
+                    <div className="flex gap-3">
+                      <div className={`mt-1 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                        alert.type === 'critical' ? 'bg-red-100 text-red-600' : 
+                        alert.type === 'warning' ? 'bg-yellow-100 text-yellow-600' :
+                        alert.type === 'success' ? 'bg-green-100 text-green-600' :
+                        'bg-blue-100 text-blue-600'
+                      }`}>
+                        {alert.type === 'critical' ? <AlertTriangle className="w-4 h-4" /> : 
+                         alert.type === 'warning' ? <AlertTriangle className="w-4 h-4" /> :
+                         alert.type === 'success' ? <CheckCircle className="w-4 h-4" /> :
+                         <Info className="w-4 h-4" />}
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-[rgb(var(--color-text-primary))]">{alert.title}</h4>
+                        <p className="text-xs text-[rgb(var(--color-text-secondary))] mt-1 mb-2">{alert.message}</p>
+                        <span className="text-[10px] text-[rgb(var(--color-text-tertiary))]">{alert.time}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           ) : (
-            filteredConversations.map((conversation) => (
-              <motion.div
-                key={conversation.id}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className={`
-                  p-4 border-b border-[rgb(var(--color-border))] cursor-pointer transition-all
-                  ${selectedConversation?.id === conversation.id 
-                    ? 'bg-[rgb(var(--color-primary)/0.1)] border-l-4 border-l-[rgb(var(--color-primary))]' 
-                    : 'hover:bg-[rgb(var(--color-border-subtle))]'
-                  }
-                `}
-                onClick={() => handleSelectConversation(conversation)}
-              >
-                <div className="flex items-start gap-3">
-                  {/* Avatar */}
-                  <div className="relative">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[rgb(var(--color-primary))] to-[rgb(var(--color-secondary))] flex items-center justify-center text-white font-bold flex-shrink-0">
-                      {conversation.participantName.split(' ').map(n => n[0]).join('')}
-                    </div>
-                    {conversation.online && (
-                      <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-[rgb(var(--color-surface))]" />
-                    )}
-                  </div>
-
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-2 mb-1">
-                      <h3 className="font-bold text-sm text-[rgb(var(--color-text-primary))] truncate">
-                        {conversation.participantName}
-                      </h3>
-                      <span className="text-xs text-[rgb(var(--color-text-tertiary))] whitespace-nowrap">
-                        {formatTime(conversation.lastMessageTime)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <p className={`text-sm truncate ${conversation.unreadCount > 0 ? 'font-semibold text-[rgb(var(--color-text-primary))]' : 'text-[rgb(var(--color-text-secondary))]'}`}>
-                        {conversation.lastMessage}
-                      </p>
-                      {conversation.unreadCount > 0 && (
-                        <div className="bg-[rgb(var(--color-primary))] text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0">
-                          {conversation.unreadCount}
-                        </div>
+            filteredConversations.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full p-6 text-center">
+                <MessageSquare className="w-12 h-12 text-[rgb(var(--color-text-tertiary))] mb-3 opacity-50" />
+                <p className="text-sm text-[rgb(var(--color-text-secondary))]">
+                  {searchQuery ? 'No conversations found' : 'No messages yet'}
+                </p>
+              </div>
+            ) : (
+              filteredConversations.map((conversation) => (
+                <motion.div
+                  key={conversation.id}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className={`
+                    p-4 border-b border-[rgb(var(--color-border))] cursor-pointer transition-all
+                    ${selectedConversation?.id === conversation.id 
+                      ? 'bg-[rgb(var(--color-primary)/0.1)] border-l-4 border-l-[rgb(var(--color-primary))]' 
+                      : 'hover:bg-[rgb(var(--color-border-subtle))]'
+                    }
+                  `}
+                  onClick={() => handleSelectConversation(conversation)}
+                >
+                  <div className="flex items-start gap-3">
+                    {/* Avatar */}
+                    <div className="relative">
+                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[rgb(var(--color-primary))] to-[rgb(var(--color-secondary))] flex items-center justify-center text-white font-bold flex-shrink-0">
+                        {conversation.participantName.split(' ').map(n => n[0]).join('')}
+                      </div>
+                      {conversation.online && (
+                        <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-[rgb(var(--color-surface))]" />
                       )}
                     </div>
+  
+                    {/* Content */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <h3 className="font-bold text-sm text-[rgb(var(--color-text-primary))] truncate">
+                          {conversation.participantName}
+                        </h3>
+                        <span className="text-xs text-[rgb(var(--color-text-tertiary))] whitespace-nowrap">
+                          {formatTime(conversation.lastMessageTime)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className={`text-sm truncate ${conversation.unreadCount > 0 ? 'font-semibold text-[rgb(var(--color-text-primary))]' : 'text-[rgb(var(--color-text-secondary))]'}`}>
+                          {conversation.lastMessage}
+                        </p>
+                        {conversation.unreadCount > 0 && (
+                          <div className="bg-[rgb(var(--color-primary))] text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0">
+                            {conversation.unreadCount}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </motion.div>
-            ))
+                </motion.div>
+              ))
+            )
           )}
         </div>
       </div>
@@ -744,15 +819,27 @@ export const Notifications: React.FC = () => {
         </div>
       ) : (
         <div className="hidden lg:flex flex-1 items-center justify-center bg-[rgb(var(--color-background))]">
-          <div className="text-center">
-            <MessageSquare className="w-20 h-20 text-[rgb(var(--color-text-tertiary))] mx-auto mb-4 opacity-50" />
-            <h3 className="text-xl font-bold text-[rgb(var(--color-text-primary))] mb-2">
-              Select a conversation
-            </h3>
-            <p className="text-[rgb(var(--color-text-secondary))]">
-              Choose a conversation from the list to start messaging
-            </p>
-          </div>
+          {activeTab === 'alerts' ? (
+            <div className="text-center">
+              <Bell className="w-20 h-20 text-[rgb(var(--color-text-tertiary))] mx-auto mb-4 opacity-50" />
+              <h3 className="text-xl font-bold text-[rgb(var(--color-text-primary))] mb-2">
+                System Alerts
+              </h3>
+              <p className="text-[rgb(var(--color-text-secondary))]">
+                You are up to date.
+              </p>
+            </div>
+          ) : (
+            <div className="text-center">
+              <MessageSquare className="w-20 h-20 text-[rgb(var(--color-text-tertiary))] mx-auto mb-4 opacity-50" />
+              <h3 className="text-xl font-bold text-[rgb(var(--color-text-primary))] mb-2">
+                Select a conversation
+              </h3>
+              <p className="text-[rgb(var(--color-text-secondary))]">
+                Choose a conversation from the list to start messaging
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

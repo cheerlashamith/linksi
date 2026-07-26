@@ -1,0 +1,36 @@
+Ganet System Overview
+=====================
+
+**Purpose**: Ganet is a data‑driven dashboard that leverages the LinkedIn database to provide real‑time analytics, recommendations, and networking insights for recruiters, HR managers, and alumni users.
+
+**High‑Level Architecture**
+- **Frontend Dashboard** – Built with React/TSX in the LinkSi project. It presents glass‑morphed panels, dark‑mode aesthetics, and interactive charts.
+- **Backend Service** – Node/Express (or similar) API that orchestrates data fetching and processing.
+- **LinkedIn Database Access** – Secure API integration that pulls profile, connection, and activity data from LinkedIn.
+- **Recommendation Engine** – Applies filters, scoring, and AI‑enhanced matching to suggest relevant contacts, jobs, or mentorship opportunities.
+- **Analytics Layer** – Aggregates metrics (e.g., response rates, network growth) and feeds them back to the UI.
+
+**Data Flow**
+1. User logs into the Ganet dashboard.
+2. The dashboard requests analytics data from the backend.
+3. Backend queries the LinkedIn API, retrieves raw records, and stores temporary results.
+4. The recommendation engine processes the data, generating ranked suggestions.
+5. Processed analytics are sent back to the dashboard for visualisation.
+
+**Key Features**
+- Real‑time LinkedIn profile sync.
+- Interactive charts with hover‑tooltips and micro‑animations.
+- Personalized contact recommendations.
+- Exportable reports (PDF/CSV).
+- Role‑based access control (HR, HOD, Alumni, Trainer, TPO).
+
+**Deployment Notes**
+- Ensure LinkedIn API credentials are stored securely (environment variables).
+- Backend should implement rate‑limit handling.
+- Frontend components live under `src/app/components/modules/` (e.g., `TrainerDashboard.tsx`, `TPODashboard.tsx`).
+- Follow the existing styling conventions from `architecture.md` for consistent UI.
+
+**Next Steps**
+- Integrate the generated diagram into the dashboard help section.
+- Wire up the backend endpoints to existing UI components.
+- Add unit tests for data‑fetching services.

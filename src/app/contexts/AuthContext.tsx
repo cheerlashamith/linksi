@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-export type UserRole = 'student' | 'company' | 'tpo' | 'admin';
+export type UserRole = 'student' | 'company' | 'tpo' | 'admin' | 'executive';
 
 export interface User {
   id: string;
@@ -33,6 +33,9 @@ export interface User {
   // Admin specific
   adminLevel?: string;
   department?: string;
+  // Executive specific
+  executiveLevel?: string;
+  institutionName?: string;
 }
 
 interface AuthContextType {
@@ -120,6 +123,16 @@ const mockUsers: (User & { password: string })[] = [
     adminLevel: 'Chief Placement Administrator',
     department: 'Career Services',
     avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150'
+  },
+  {
+    id: '5',
+    email: 'executive@university.edu',
+    password: 'exec',
+    name: 'Dr. William Chen',
+    role: 'executive',
+    executiveLevel: 'Dean of Placements',
+    institutionName: 'University of Technology',
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150'
   }
 ];
 

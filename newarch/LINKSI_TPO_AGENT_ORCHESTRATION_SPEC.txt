@@ -1,0 +1,212 @@
+LINKSI SKYLYNX — TPO AI AGENT ORCHESTRATION SPECIFICATION
+Version 1.0 | Governed multi-agent frontend model
+
+PURPOSE
+Define how multiple agents cooperate without turning the platform into an uncontrolled autonomous system. Agents prepare work, provide evidence, and request human decisions.
+
+============================================================
+1. AGENT ROLES
+============================================================
+
+Lead Research Agent:
+- identifies potential company relationships;
+- gathers authorized evidence;
+- proposes next actions;
+- never invents contacts.
+
+JD Structuring Agent:
+- extracts requirements from supplied text;
+- cites source sentences;
+- flags ambiguity;
+- never publishes.
+
+Eligibility Agent:
+- requests deterministic segment calculation;
+- summarizes exclusions;
+- never changes eligibility rules.
+
+Matching Explanation Agent:
+- explains deterministic output;
+- references factors and evidence;
+- never changes score.
+
+Outreach Drafting Agent:
+- fills approved templates;
+- flags missing variables;
+- never sends.
+
+Reply Routing Agent:
+- classifies incoming replies;
+- proposes owner and task;
+- never promises a commitment.
+
+Scheduling Agent:
+- proposes conflict-free slots;
+- never confirms without approval.
+
+Reporting Agent:
+- prepares narrative around validated metrics;
+- never alters source numbers.
+
+Data Quality Agent:
+- detects duplicates, stale fields, and inconsistencies;
+- proposes correction tasks.
+
+============================================================
+2. ORCHESTRATOR STATES
+============================================================
+
+Requested
+Validating permissions
+Loading authorized scope
+Waiting for integration
+Analyzing structured data
+Preparing proposal
+Needs human review
+Approved
+Executing approved action
+Partially completed
+Completed
+Failed
+Rolled back
+Cancelled
+
+The UI shows state transitions, responsible agent, human owner, timestamps, and correlation ID.
+
+============================================================
+3. RUN RECORD
+============================================================
+
+Required fields:
+- run ID;
+- agent type;
+- user request;
+- authorized scope;
+- tools allowed;
+- records read;
+- records proposed;
+- deterministic services called;
+- generated drafts;
+- approval checkpoints;
+- outbound actions;
+- errors;
+- final result;
+- audit events.
+
+============================================================
+4. RIGHT-SIDE ACTIVITY PANEL
+============================================================
+
+Tabs:
+Summary
+Evidence
+Structured steps
+Proposed changes
+Communication
+Approvals
+Exceptions
+Audit
+
+Example summary:
+“Prepared a shortlist for AsterByte Graduate Software Engineer. Read job version 14 and 412 authorized student records. Applied approved CGPA, department, graduation-year, and skill rules. Deterministic matching produced 86 eligible candidates. Prepared but did not send any communication. Awaiting TPO approval.”
+
+Never expose hidden chain-of-thought. Show concise structured reasoning and evidence references instead.
+
+============================================================
+5. APPROVAL POLICIES
+============================================================
+
+Human approval required for:
+- outbound email, SMS, or WhatsApp;
+- publishing or changing a job;
+- publishing a shortlist;
+- exporting PII;
+- changing consent;
+- bulk segment actions;
+- offer status changes;
+- company visibility changes;
+- report sign-off.
+
+Low-risk actions may run automatically:
+- local draft autosave;
+- duplicate detection;
+- read-only summary refresh;
+- stale-data warning;
+- internal task suggestion.
+
+============================================================
+6. MULTI-AGENT HANDOFF
+============================================================
+
+Example lead-to-posting handoff:
+1. Lead Research Agent produces evidence packet.
+2. Human approves research scope.
+3. Outreach Drafting Agent prepares message.
+4. Human approves send.
+5. Reply Routing Agent classifies response.
+6. JD Structuring Agent parses attached role description.
+7. Human approves job draft.
+8. Eligibility Agent requests segment.
+9. Matching Explanation Agent prepares rationale.
+10. Human approves shortlist and notification.
+
+Every handoff passes a typed handoff packet rather than free-form memory.
+
+============================================================
+7. SAFETY AND FAILURE HANDLING
+============================================================
+
+- permission failure stops the run;
+- missing source becomes “unavailable,” not guessed;
+- stale data creates review status;
+- duplicate action is blocked by idempotency key;
+- provider timeout creates retry state;
+- partial bulk failure creates reconciliation task;
+- prompt injection in external text is treated as untrusted content;
+- suspicious data access creates incident flag;
+- agent cannot expand scope without a new approval.
+
+============================================================
+8. AGENT METRICS
+============================================================
+
+Operational:
+- completion rate;
+- time to proposal;
+- approval latency;
+- rejection rate;
+- correction rate;
+- failed-tool rate;
+- stale-data rate;
+- duplicate-prevention rate.
+
+Trust:
+- explanation open rate;
+- score dispute rate;
+- unsupported-claim rate;
+- human override rate;
+- outbound cancellation rate;
+- privacy incident count.
+
+Metrics are for system improvement, not employee surveillance.
+
+============================================================
+9. DEMO RUN
+============================================================
+
+Demo objective: identify and prepare a company lead.
+
+Visible sequence:
+- agent begins in Requested;
+- permission scope is validated;
+- alumni and hiring evidence appears;
+- proposal is generated;
+- TPO opens right-side panel;
+- rationale and sources are visible;
+- draft email is visible but unsent;
+- TPO edits and approves;
+- delivery status appears;
+- reply is routed;
+- next task is created.
+
+The key demo message: the agent is powerful because it is observable and governed, not because it acts invisibly.

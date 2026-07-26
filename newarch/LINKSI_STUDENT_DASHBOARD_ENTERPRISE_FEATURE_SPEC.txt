@@ -1,0 +1,786 @@
+LINKSI SKYLYNX — STUDENT DASHBOARD
+ENTERPRISE FRONTEND FEATURE SPECIFICATION
+Version: Prototype-to-Production Blueprint
+Status: Product requirements and frontend implementation contract
+
+============================================================
+0. PRODUCT POSITIONING
+============================================================
+
+LinkSi is a trustworthy campus-career operating system, not a game and not a generic AI chat screen. The Student Dashboard helps a student discover verified opportunities, understand every recommendation, prepare evidence-backed applications, coordinate interviews and mentorship, and retain control over personal data.
+
+The dashboard must feel like a professional product used by a serious university:
+- no arbitrary points, streaks, confetti, fake rankings, or childish gamification;
+- no unexplained AI score;
+- no claim that a job is suitable unless the source, freshness, eligibility rules, and evidence are visible;
+- no message, application, referral request, or data share is sent without the student's explicit confirmation, except institution-configured operational notices that are visibly labeled;
+- all AI-generated copy is visibly labeled as draft or explanation;
+- graph-derived numbers are deterministic and auditable; the language model explains, but does not invent, the number.
+
+============================================================
+1. PRIMARY STUDENT PROBLEMS SOLVED
+============================================================
+
+1. Students cannot tell which jobs are genuinely relevant.
+2. Students waste time applying to jobs for which they fail a hard requirement.
+3. Students do not trust opaque match percentages.
+4. Resumes are generic and do not reflect verified evidence.
+5. Students exaggerate or forget claims that fail in interviews.
+6. Deadlines, interviews, mentorship meetings, and placement notices are fragmented.
+7. Students do not know which skills to develop for a target role.
+8. Students need safe, consent-aware access to alumni and companies.
+9. Students need a portable record of their applications, evidence, and outcomes.
+10. Students need a human appeal path when data or scores are wrong.
+
+============================================================
+2. TRUST CONTRACT FOR EVERY AI FEATURE
+============================================================
+
+2.1 Score origin
+Every score shown in the interface has:
+- score_id;
+- calculation_version;
+- calculated_at;
+- data_snapshot_id;
+- factor list;
+- factor weights;
+- hard-failure rules;
+- missing-data treatment;
+- confidence and freshness;
+- link to report an error.
+
+2.2 Deterministic calculation
+The matching service calculates the score from structured data. Example factors:
+- hard eligibility pass/fail;
+- verified skill coverage;
+- evidence quality;
+- CGPA distance from stated threshold;
+- branch compatibility;
+- graduation-year compatibility;
+- location and work-mode preference;
+- project relevance;
+- deadline feasibility.
+The LLM receives the calculation result and evidence references only. It may explain the result in plain language, but cannot change it.
+
+2.3 Evidence states
+Every student-facing fact is labeled as one of:
+- verified by institution;
+- verified by connected provider;
+- submitted by student;
+- inferred by system;
+- unavailable;
+- stale;
+- disputed.
+
+2.4 Human control
+The student must click before:
+- applying;
+- sharing a resume or profile;
+- sending an alumni message;
+- requesting a referral;
+- joining a mentoring session;
+- accepting an offer;
+- enabling employer visibility;
+- publishing a public profile.
+
+2.5 Explanation policy
+The explanation panel must show what was used, what was not used, and what could change the result. It must never display hidden chain-of-thought. It displays a concise decision trace: query ID, rules, evidence, weights, and output.
+
+============================================================
+3. INFORMATION ARCHITECTURE
+============================================================
+
+Global shell:
+- institution identity and current campus;
+- student identity and verification status;
+- global search;
+- alerts and inbox;
+- help and report-issue entry;
+- privacy and consent shortcut;
+- session/device menu;
+- responsive navigation.
+
+Primary modules:
+01 Home / Career Command Center
+02 Jobs and Opportunities
+03 Applications
+04 Resume and Documents
+05 Skills and Evidence
+06 Interview Studio
+07 Learning and Skill Gaps
+08 Alumni and Mentorship
+09 Calendar and Tasks
+10 Notifications and Inbox
+11 Profile and Visibility
+12 Insights and Reports
+13 Privacy, Consent, and Data Export
+14 Help, Appeals, and Support
+
+Route convention:
+/student
+/student/jobs
+/student/jobs/:jobId
+/student/applications
+/student/resumes
+/student/resumes/:resumeId
+/student/skills
+/student/interviews
+/student/mentorship
+/student/calendar
+/student/inbox
+/student/profile
+/student/privacy
+/student/support
+
+============================================================
+4. HOME / CAREER COMMAND CENTER
+============================================================
+
+Purpose: one operational view of what requires attention, without pretending that a dashboard tile is a complete decision.
+
+Header:
+- greeting based on local time;
+- institution and program;
+- verification state;
+- profile data freshness;
+- last synchronization time;
+- data-quality warning if required records are stale.
+
+Priority panel:
+- applications needing action;
+- verified high-fit opportunities;
+- deadlines within 48 hours;
+- interviews needing preparation;
+- unresolved score or data disputes;
+- pending consent requests.
+Each item includes source, deadline, action, and why it is prioritized.
+
+Opportunity summary:
+- active applications by stage;
+- interviews scheduled;
+- offers requiring response;
+- new roles since last visit;
+- jobs expiring soon;
+- mentorship requests.
+
+Trust panel:
+- percentage of profile fields institution-verified;
+- percentage of recommendations with fresh evidence;
+- last score calculation date;
+- data sources currently connected;
+- pending corrections.
+
+Data-quality panel:
+- missing transcript term;
+- expired certificate;
+- disconnected GitHub account;
+- unverified skill claim;
+- duplicate resume;
+- conflicting graduation year.
+
+No-pressure design:
+- no leaderboards by default;
+- no public comparison of individual students;
+- benchmark language is anonymized and contextual;
+- every recommendation can be dismissed with a reason.
+
+============================================================
+5. JOB DISCOVERY AND OPPORTUNITY INTELLIGENCE
+============================================================
+
+5.1 Job source registry
+Each job card shows:
+- source: TPO, company portal, institution feed, approved external source, alumni referral;
+- source record ID;
+- original publication time;
+- last verified time;
+- closing time and timezone;
+- application channel;
+- whether the role is institution-approved;
+- whether company visibility is restricted;
+- duplicate-source status.
+
+5.2 Search
+Search supports:
+- exact title;
+- synonyms;
+- company;
+- skill;
+- location;
+- branch;
+- degree;
+- salary/package;
+- work mode;
+- internship/full-time;
+- deadline range;
+- source;
+- eligibility state;
+- saved filters.
+
+5.3 Professional filters
+- hard eligibility only;
+- likely eligible;
+- requires review;
+- missing evidence;
+- remote/hybrid/onsite;
+- domestic/international;
+- minimum package;
+- role family;
+- company hiring history at this institution;
+- alumni presence;
+- application effort estimate;
+- deadline urgency.
+
+5.4 Job card
+Required fields:
+- role and company;
+- source and freshness;
+- verified eligibility badge;
+- deterministic match score;
+- hard requirements status;
+- package and location;
+- deadline;
+- application steps;
+- required documents;
+- save, compare, hide, report.
+
+5.5 Score display
+Never show only “95%”. Show:
+- overall score;
+- hard eligibility result;
+- matched verified skills;
+- matched submitted skills;
+- missing or uncertain skills;
+- CGPA comparison;
+- branch and graduation-year result;
+- project evidence;
+- preference fit;
+- stale or unavailable data;
+- score version and query ID.
+
+5.6 Why this score drawer
+Sections:
+A. Eligibility gate: pass, fail, or manual review.
+B. Positive evidence: linked project, transcript, certificate, assessment.
+C. Gaps: requirement, current evidence, recommended action.
+D. Weight table: factor, weight, contribution, reason.
+E. Data limitations: fields not available.
+F. What can change: update evidence, complete assessment, correct record.
+G. Report incorrect score.
+
+5.7 Anti-hallucination behavior
+If the matching service has no evidence, the UI says “No evidence available” rather than inventing a skill. If a source is stale, the UI says “Needs verification”. If an external job page cannot be fetched, the UI does not imply that it was checked.
+
+5.8 Similar opportunities
+Similarity is based on structured role family, skills, seniority, work mode, and sector. The student can inspect the factors that made two jobs similar. No recommendation is based solely on another student's private activity.
+
+5.9 Company profile
+- verified company identity;
+- hiring history at institution;
+- alumni count where consent allows aggregation;
+- role families;
+- application outcomes in aggregate;
+- work mode;
+- public company information;
+- student safety/report concern entry;
+- data freshness.
+
+5.10 Opportunity interest signal
+Student may click “Interested, notify me if posted”. This creates a private signal for the TPO lead pipeline only if the student consents. It does not contact the company.
+
+============================================================
+6. APPLICATION WORKSPACE
+============================================================
+
+Application record:
+- job snapshot at application time;
+- resume version used;
+- cover letter version used;
+- documents shared;
+- consent event;
+- submission timestamp;
+- source and application channel;
+- current stage;
+- stage history;
+- company communications;
+- student notes;
+- TPO notices;
+- withdrawal and appeal state.
+
+Stages:
+Saved, Eligibility checked, Preparing, Ready for review, Submitted, Under review, Shortlisted, Interview, Offer, Accepted, Declined, Rejected, Withdrawn, Closed.
+
+Actions:
+- one-click apply only after review screen;
+- choose resume version;
+- review data-sharing scope;
+- preview outbound content;
+- confirm application;
+- withdraw where policy permits;
+- add private note;
+- export timeline;
+- report incorrect status.
+
+Application readiness checklist:
+- profile verified;
+- resume selected;
+- required document present;
+- skill claims supported;
+- deadline still open;
+- consent valid;
+- company instructions read.
+
+============================================================
+7. RESUME AND DOCUMENT WORKSPACE
+============================================================
+
+Resume repository:
+- multiple target-specific versions;
+- immutable submitted snapshots;
+- draft and published states;
+- revision history;
+- restore previous version;
+- DOCX/PDF/LaTeX export;
+- accessibility check;
+- parse preview;
+- ATS parseability report;
+- share-link expiry;
+- watermark and audience controls.
+
+Resume analyzer:
+- parse contact, education, skills, projects, experience;
+- identify unsupported claims;
+- identify vague verbs;
+- detect missing outcomes;
+- flag inconsistent dates;
+- detect duplicate content;
+- show source text for every extracted field;
+- allow student correction;
+- mark corrections as student-confirmed, not institution-verified.
+
+JD tailoring workflow:
+1. Fetch structured job requirements.
+2. Display required and preferred terms.
+3. Show current evidence for each term.
+4. Draft suggested edits.
+5. Show line-by-line diff.
+6. Explain why each edit is proposed.
+7. Block fabricated metrics or experience.
+8. Student accepts, edits, or rejects each change.
+9. Save a new version, never overwrite the submitted version.
+
+Guardrails:
+- no invented employment;
+- no invented project results;
+- no false certification;
+- no keyword stuffing that damages readability;
+- no hidden modifications;
+- AI-drafted text always marked until accepted.
+
+Cover letter:
+- grounded in job and verified student evidence;
+- source citations to resume/profile fields;
+- no unsupported claims;
+- sentence-level edit mode;
+- explicit student approval before use.
+
+============================================================
+8. SKILLS, EVIDENCE, AND VERIFICATION
+============================================================
+
+Skill registry:
+- canonical skill name;
+- aliases;
+- category;
+- proficiency level;
+- last-used date;
+- evidence list;
+- verification state;
+- student confidence;
+- target-role relevance;
+- dispute state.
+
+Evidence sources:
+- institution transcript;
+- course mapping;
+- project repository;
+- coding platform;
+- certificate issuer;
+- assessment;
+- internship record;
+- alumni endorsement;
+- student submission.
+
+Evidence timeline:
+- who supplied it;
+- when;
+- source;
+- verification method;
+- expiry;
+- revocation;
+- student visibility.
+
+Verification workflow:
+- connect source;
+- scope consent;
+- import metadata only where possible;
+- show imported fields;
+- allow correction;
+- queue uncertain claims for review;
+- never expose private repository content without consent.
+
+Skill gap mapping:
+- target role;
+- required skill;
+- current state;
+- evidence missing;
+- suggested proof activity;
+- estimated effort;
+- relevant institution resources;
+- reassessment trigger.
+
+============================================================
+9. INTERVIEW STUDIO
+============================================================
+
+Modes:
+- resume-claim verification;
+- behavioral round;
+- technical round;
+- role-specific scenario;
+- company-specific public-information mode;
+- group panel simulation;
+- timed coding practice;
+- presentation rehearsal.
+
+Resume-claim verification:
+- select claims to practice;
+- generate questions from the exact claim;
+- follow up when an answer is vague;
+- distinguish lack of confidence from lack of knowledge;
+- allow student to revise the claim;
+- produce a private evidence-confidence report;
+- never label a student a liar;
+- phrase output as “claim needs supporting evidence” or “practice recommended”.
+
+Session controls:
+- consent before recording;
+- camera and microphone test;
+- local/private mode where available;
+- pause and delete;
+- transcript visibility;
+- retention period;
+- opt out of facial or voice analysis;
+- human feedback request.
+
+Post-session report:
+- question-by-question feedback;
+- evidence used;
+- strengths;
+- unclear answers;
+- technical gaps;
+- suggested practice;
+- confidence trend;
+- disclaimer that practice feedback is not a hiring decision.
+
+============================================================
+10. ALUMNI AND MENTORSHIP
+============================================================
+
+Alumni directory uses only consented, institution-authorized information.
+Filters:
+- company;
+- role family;
+- department;
+- graduation year;
+- location;
+- mentoring topics;
+- availability;
+- preferred communication mode.
+
+Request workflow:
+1. Student selects purpose.
+2. Student sees what will be shared.
+3. Student drafts a request.
+4. AI may improve clarity, but cannot send.
+5. Student confirms.
+6. Alumni accepts, declines, or asks for more context.
+7. TPO sees only the configured operational metadata.
+
+Referral workflow:
+- separate from mentoring;
+- no implied entitlement;
+- alumnus explicitly accepts or declines;
+- student cannot spam repeated requests;
+- audit event for every request;
+- do-not-contact and block controls.
+
+Mentorship workspace:
+- agenda;
+- meeting link;
+- calendar event;
+- notes visible only to authorized participants;
+- follow-up tasks;
+- feedback;
+- safety report;
+- closure reason.
+
+============================================================
+11. CALENDAR, TASKS, AND COMMUNICATION
+============================================================
+
+Unified calendar includes:
+- application deadlines;
+- interviews;
+- placement drives;
+- mentorship sessions;
+- mock interviews;
+- document expiry;
+- TPO announcements.
+
+Controls:
+- timezone awareness;
+- conflict detection;
+- RSVP state;
+- reschedule request;
+- two-way sync with consent;
+- ICS export;
+- Google/Outlook integration;
+- offline read cache.
+
+Inbox:
+- jobs;
+- interviews;
+- alumni;
+- TPO official;
+- system/security;
+- support.
+Each message shows sender authority, sent time, read state, attachments, and reply permissions.
+
+Notification controls:
+- in-app;
+- email;
+- SMS/WhatsApp only when institution and student consent permit;
+- digest mode;
+- quiet hours;
+- snooze;
+- per-category threshold;
+- delivery history.
+
+============================================================
+12. PROFILE, VISIBILITY, AND PRIVACY
+============================================================
+
+Profile sections:
+- identity;
+- institution verification;
+- education;
+- skills;
+- projects;
+- experience;
+- preferences;
+- resume;
+- links;
+- availability;
+- privacy.
+
+Visibility levels:
+- private;
+- TPO only;
+- alumni directory;
+- participating companies;
+- public share link.
+Each field has its own audience where policy allows.
+
+Privacy center:
+- data inventory;
+- purpose of use;
+- source;
+- retention;
+- audience;
+- consent status;
+- revoke access;
+- request correction;
+- download JSON and PDF;
+- deletion request;
+- active sessions;
+- connected accounts.
+
+============================================================
+13. ANALYTICS AND PERSONAL INSIGHTS
+============================================================
+
+Student analytics must be diagnostic, not judgmental.
+- application funnel;
+- response time;
+- shortlist rate by role family;
+- resume version outcomes;
+- skill gap trend;
+- interview practice trend;
+- deadline adherence;
+- anonymized department benchmark;
+- data quality trend.
+
+Every insight displays:
+- population definition;
+- date range;
+- sample size;
+- exclusions;
+- confidence limitations;
+- action the student can take.
+
+============================================================
+14. SUPPORT, DISPUTE, AND APPEAL
+============================================================
+
+Issue types:
+- incorrect eligibility;
+- incorrect score;
+- wrong student data;
+- wrong application status;
+- privacy concern;
+- unsafe contact;
+- accessibility issue;
+- integration failure.
+
+Case lifecycle:
+Submitted, Acknowledged, Human review, More information requested, Decision issued, Appealed, Resolved, Closed.
+
+Student sees:
+- case ID;
+- owner/team;
+- SLA target;
+- evidence submitted;
+- current state;
+- decision reason;
+- next appeal path.
+
+============================================================
+15. ACCESSIBILITY AND RESPONSIVE QUALITY
+============================================================
+
+Required:
+- WCAG 2.1 AA target;
+- keyboard navigation;
+- visible focus;
+- semantic landmarks;
+- screen-reader score explanations in text;
+- charts with tables and summaries;
+- reduced motion;
+- high contrast;
+- adjustable text size;
+- touch target minimums;
+- mobile parity;
+- error messages tied to fields;
+- no color-only meaning.
+
+============================================================
+16. FRONTEND COMPONENT CONTRACT
+============================================================
+
+Shared components:
+- AppShell;
+- InstitutionSwitcher;
+- TrustBadge;
+- EvidenceBadge;
+- FreshnessLabel;
+- ScoreBreakdown;
+- QueryAuditDrawer;
+- ConsentDialog;
+- ApprovalReview;
+- EmptyState;
+- ErrorState;
+- DataQualityBanner;
+- Timeline;
+- FilterBuilder;
+- SavedView;
+- AccessibleChart;
+- DocumentPreview;
+- DiffViewer;
+- ActivityDrawer;
+- SupportCasePanel.
+
+All components require:
+- loading state;
+- empty state;
+- permission-denied state;
+- stale-data state;
+- network-error state;
+- keyboard behavior;
+- test ID;
+- analytics event name;
+- telemetry-safe payload.
+
+============================================================
+17. API-READY FRONTEND CONTRACTS
+============================================================
+
+Frontend must not hard-code production facts. Mock adapters may implement:
+GET /api/student/summary
+GET /api/student/opportunities
+GET /api/student/opportunities/:id/score
+POST /api/student/opportunities/:id/interest
+GET /api/student/applications
+POST /api/student/applications/prepare
+POST /api/student/applications/submit
+GET /api/student/resumes
+POST /api/student/resumes/:id/tailor-preview
+POST /api/student/resumes/:id/versions
+GET /api/student/skills
+POST /api/student/skills/:id/evidence
+GET /api/student/interviews
+POST /api/student/interviews/sessions
+GET /api/student/mentorship/alumni
+POST /api/student/mentorship/requests
+GET /api/student/calendar
+POST /api/student/calendar/events
+GET /api/student/privacy/consents
+POST /api/student/privacy/export
+POST /api/student/support/cases
+
+Responses include request_id, generated_at, schema_version, freshness, and errors with actionable codes.
+
+============================================================
+18. DUMMY PROTOTYPE DATA RULES
+============================================================
+
+Dummy data must be clearly marked “DEMO DATA”. Use fictional companies, fictional students, and synthetic IDs. Never present real LinkedIn data as live data. Never imply that EmailBison, Zoom, LinkedIn, Claude, GitHub, CodeChef, or LeetCode is connected unless the integration status says Connected and the data source is real.
+
+Recommended demo records:
+- AsterByte Systems: 12 historical hires, 4 alumni, role: Graduate Software Engineer.
+- Northstar Analytics: 3 alumni, role: Data Analyst Intern.
+- GreenGrid Mobility: 1 alumni, role: Embedded Systems Associate.
+
+Demo score explanation should show deterministic sample inputs and a “Synthetic calculation” label.
+
+============================================================
+19. PRODUCTION READINESS GATES
+============================================================
+
+Gate A: no mock data in production build.
+Gate B: every outbound action requires explicit confirmation.
+Gate C: every score has evidence and version metadata.
+Gate D: every personal-data access has authorization and audit event.
+Gate E: every integration has connection, scope, error, and revoke states.
+Gate F: every workflow has retry and idempotency behavior.
+Gate G: accessibility tests pass on critical flows.
+Gate H: threat model and privacy review complete.
+Gate I: observability dashboards exist for API latency, errors, stale data, and agent actions.
+Gate J: human support and appeal operations are staffed before launch.
+
+============================================================
+20. DEMO SCRIPT FOR A SIR / COLLEGE REVIEWER
+============================================================
+
+1. Open a synthetic student profile.
+2. Show a job with a 78 score, not a perfect score.
+3. Expand “Why this score?” and show evidence, weights, missing skills, query ID, and timestamp.
+4. Show that self-reported Python is separated from transcript-verified SQL.
+5. Tailor a resume and show line-by-line diffs with no fabricated claim.
+6. Run a mock interview against a resume claim and show a private practice report.
+7. Request alumni mentoring; show the consent preview and stop before send.
+8. Open privacy center, revoke a connected source, and show the audit event.
+9. Report an incorrect score and show the human-review case lifecycle.
+10. Demonstrate mobile layout and keyboard navigation.
+
+This prototype should make the reviewer say: “The system is useful, explainable, safe, and operationally credible,” not merely “the animations look impressive.”

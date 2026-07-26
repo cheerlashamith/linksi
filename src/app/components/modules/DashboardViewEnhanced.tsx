@@ -26,7 +26,8 @@ import {
   Users,
   BarChart3,
   ArrowRight,
-  Plus
+  Plus,
+  Code
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
@@ -216,33 +217,49 @@ const UpcomingDeadlinesWidget = ({ onNavigate }: { onNavigate?: (module: string)
   );
 };
 
+import { mockApi } from '../../data/syntheticData';
+import { JobPosting, Student } from '../../types/domain';
+
 // Recommended Jobs Widget
 const RecommendedJobsWidget = ({ onNavigate }: { onNavigate?: (module: string) => void }) => {
   const toast = useToast();
-  
-  const jobs = [
-    { 
-      title: 'Senior SDE', 
-      company: 'Google', 
-      match: 95, 
-      salary: '$185K',
-      logo: 'G'
-    },
-    { 
-      title: 'Product Manager', 
-      company: 'Microsoft', 
-      match: 92, 
-      salary: '$172K',
-      logo: 'M'
-    },
-    { 
-      title: 'ML Engineer', 
-      company: 'Meta', 
-      match: 88, 
-      salary: '$178K',
-      logo: 'M'
-    },
-  ];
+  const { user } = useAuth();
+  const [jobs, setJobs] = React.useState<any[]>([]);
+
+  React.useEffect(() => {
+    const fetchRecommendations = async () => {
+      const allJobs = await mockApi.getJobs();
+      const allCompanies = await mockApi.getCompanies();
+      const student = await mockApi.getStudentProfile(user?.id || 'u505');
+
+      const studentSkillNames = (student?.skills || []).map(s => s.skillName.toLowerCase());
+
+      const enriched = allJobs.map(job => {
+        const company = allCompanies.find(c => c.id === job.companyId);
+        let matchScore = 60; // Base score
+
+        // Simple skill matching logic
+        if (studentSkillNames.length > 0 && job.requirements) {
+          const reqSkills = job.requirements.filter(r => r.type === 'skill').map(r => r.value.toLowerCase());
+          if (reqSkills.length > 0) {
+            const matches = reqSkills.filter(r => studentSkillNames.includes(r)).length;
+            matchScore = 60 + Math.round((matches / reqSkills.length) * 40);
+          }
+        }
+
+        return {
+          title: job.title,
+          company: company?.displayName || 'Unknown',
+          match: matchScore,
+          salary: job.packageFloor ? `₹${(job.packageFloor/100000).toFixed(1)}L+` : 'Not disclosed',
+          logo: company?.displayName.charAt(0) || 'C'
+        };
+      }).sort((a, b) => b.match - a.match).slice(0, 3);
+
+      setJobs(enriched);
+    };
+    fetchRecommendations();
+  }, [user]);
 
   const handleApply = (jobTitle: string, company: string) => {
     toast.success('Application Started', `Applying for ${jobTitle} at ${company}`);
@@ -645,6 +662,65 @@ const HotTopicsFeed = () => {
   );
 };
 
+// Career Pathway Discovery Widget
+const CareerPathwayWidget = ({ onNavigate }: { onNavigate?: (module: string) => void }) => {
+  const pathways = [
+    {
+      id: 'path-1',
+      title: 'Full Stack Engineering',
+      progress: 65,
+      skillsToLearn: ['GraphQL', 'System Design'],
+      icon: Code,
+      color: 'text-blue-500'
+    },
+    {
+      id: 'path-2',
+      title: 'Data Science',
+      progress: 30,
+      skillsToLearn: ['Python', 'Machine Learning'],
+      icon: Activity,
+      color: 'text-green-500'
+    }
+  ];
+
+  return (
+    <Card className="p-4 border-[rgb(var(--color-border))]">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-sm font-bold uppercase tracking-tight text-[rgb(var(--color-text-tertiary))] flex items-center gap-2">
+          <Award className="w-4 h-4 text-[rgb(var(--color-primary))]" />
+          Career Pathways
+        </h3>
+      </div>
+      <div className="space-y-4">
+        {pathways.map((path) => (
+          <div key={path.id} className="p-3 bg-[rgb(var(--color-background))]/50 rounded-xl border border-[rgb(var(--color-border))]">
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="font-bold text-sm text-[rgb(var(--color-text-primary))] flex items-center gap-2">
+                 <path.icon className={`w-4 h-4 ${path.color}`} />
+                 {path.title}
+              </h4>
+              <span className="text-xs font-bold text-[rgb(var(--color-text-secondary))]">{path.progress}% Match</span>
+            </div>
+            
+            <div className="w-full h-1.5 bg-[rgb(var(--color-border))] rounded-full overflow-hidden mb-3">
+              <div className="h-full bg-[rgb(var(--color-primary))]" style={{ width: `${path.progress}%` }} />
+            </div>
+
+            <div>
+              <p className="text-[10px] text-[rgb(var(--color-text-tertiary))] uppercase font-bold tracking-wider mb-1.5">Missing Skills</p>
+              <div className="flex flex-wrap gap-1">
+                {path.skillsToLearn.map(skill => (
+                  <Badge key={skill} variant="secondary" className="text-[10px] py-0">{skill}</Badge>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+};
+
 export const DashboardViewEnhanced = ({ onNavigate }: { onNavigate?: (module: string) => void }) => {
   return (
     <div className="space-y-3">
@@ -688,8 +764,33 @@ export const DashboardViewEnhanced = ({ onNavigate }: { onNavigate?: (module: st
             </div>
           </div>
 
-          {/* Recommended Jobs */}
-          <RecommendedJobsWidget onNavigate={onNavigate} />
+          {/* Recommended Jobs & Career Pathways Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <RecommendedJobsWidget onNavigate={onNavigate} />
+            <CareerPathwayWidget onNavigate={onNavigate} />
+          </div>
+
+          {/* New Features Quick Links */}
+          <Card className="p-4 bg-gradient-to-r from-[rgb(var(--color-primary)/0.05)] to-transparent">
+            <h3 className="text-xs font-bold uppercase tracking-tight text-[rgb(var(--color-text-primary))] mb-3 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[rgb(var(--color-primary))]" />
+              New Features (Release 0-2)
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              <Button variant="outline" className="justify-start text-xs h-9" onClick={() => onNavigate?.('student-offers')}>
+                <Briefcase className="w-3.5 h-3.5 mr-2" /> Offer Center
+              </Button>
+              <Button variant="outline" className="justify-start text-xs h-9" onClick={() => onNavigate?.('resume')}>
+                <Lightbulb className="w-3.5 h-3.5 mr-2" /> AI Profile
+              </Button>
+              <Button variant="outline" className="justify-start text-xs h-9" onClick={() => onNavigate?.('resume-score')}>
+                <FileText className="w-3.5 h-3.5 mr-2" /> Resume Score
+              </Button>
+              <Button variant="outline" className="justify-start text-xs h-9" onClick={() => onNavigate?.('networking')}>
+                <Users className="w-3.5 h-3.5 mr-2" /> Networking
+              </Button>
+            </div>
+          </Card>
           
           {/* Hot Topics Section - Moved here to fill left column */}
           <HotTopicsFeed />

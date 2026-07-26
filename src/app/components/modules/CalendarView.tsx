@@ -18,7 +18,7 @@ import {
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 
 interface CalendarEvent {
   id: string;

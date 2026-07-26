@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, User, Mail, Phone, MapPin, Building2, Calendar, Save, Camera, Shield, Key } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 
 interface AdminProfileSettingsProps {
   isOpen: boolean;

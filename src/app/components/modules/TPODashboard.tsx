@@ -212,7 +212,7 @@ const getStatusBadge = (status: string) => {
   }
 };
 
-export const TPODashboard: React.FC = () => {
+export const TPODashboard = ({ onNavigate }: { onNavigate?: (module: string) => void }) => {
   const totalJobOpportunities = jobOpportunities.length;
   const totalAlumniCompanies = alumniCompanies.reduce((sum, company) => sum + company.alumniCount, 0);
   const totalEligibleStudents = jobOpportunities.reduce((sum, job) => sum + job.eligibleStudents, 0);
@@ -325,6 +325,28 @@ export const TPODashboard: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column - Job Opportunities & Alumni */}
         <div className="lg:col-span-8 space-y-6">
+          {/* New Features Quick Links */}
+          <Card className="p-4 bg-gradient-to-r from-[rgb(var(--color-primary)/0.05)] to-transparent">
+            <h3 className="text-xs font-bold uppercase tracking-tight text-[rgb(var(--color-text-primary))] mb-3 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[rgb(var(--color-primary))]" />
+              New Features (Release 0-2)
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              <Button variant="outline" className="justify-start text-xs h-9" onClick={() => onNavigate?.('tpo-offers')}>
+                <FileText className="w-3.5 h-3.5 mr-2" /> Offer Validation
+              </Button>
+              <Button variant="outline" className="justify-start text-xs h-9" onClick={() => onNavigate?.('tpo-schedule')}>
+                <Calendar className="w-3.5 h-3.5 mr-2" /> Schedule Drives
+              </Button>
+              <Button variant="outline" className="justify-start text-xs h-9" onClick={() => onNavigate?.('campaigns')}>
+                <MessageSquare className="w-3.5 h-3.5 mr-2" /> Campaigns
+              </Button>
+              <Button variant="outline" className="justify-start text-xs h-9" onClick={() => onNavigate?.('alumni')}>
+                <Users className="w-3.5 h-3.5 mr-2" /> Alumni Tracking
+              </Button>
+            </div>
+          </Card>
+
           {/* Active Job Opportunities */}
           <Card className="glossy-card p-6">
             <div className="flex items-center justify-between mb-4">
