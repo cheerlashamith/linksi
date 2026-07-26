@@ -1,46 +1,20 @@
-import * as React from "react";
-import { Slot } from "@radix-ui/react-slot";
-import { cva, type VariantProps } from "class-variance-authority";
+import React from 'react';
 
-import { cn } from "./utils";
+type BadgeVariant = 'heritage' | 'gold' | 'success' | 'warning' | 'danger' | 'neutral' | 'info';
 
-const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded-md border px-2 py-0.5 text-xs font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden",
-  {
-    variants: {
-      variant: {
-        default:
-          "border-transparent bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
-        destructive:
-          "border-transparent bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
-        outline:
-          "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  },
-);
-
-function Badge({
-  className,
-  variant,
-  asChild = false,
-  ...props
-}: React.ComponentProps<"span"> &
-  VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot : "span";
-
+export function Badge({ children, variant='neutral', className='' }: { children: React.ReactNode; variant?: BadgeVariant; className?: string }) {
+  const map: Record<BadgeVariant,string> = {
+    heritage: 'bg-[#FBEAF0] text-[#6B1029] border-[#E7B0C0]',
+    gold: 'bg-[#FDF6DF] text-[#7A5F10] border-[#E7D39A]',
+    success: 'bg-[#E4F2E8] text-[#2F5A3D] border-[#B8D9C2]',
+    warning: 'bg-[#FDF3E0] text-[#8A5A12] border-[#E7D39A]',
+    danger: 'bg-[#FDE8EA] text-[#7A1E2E] border-[#F0A8B0]',
+    info: 'bg-[#E8F0F9] text-[#2F4A6D] border-[#B9C9E2]',
+    neutral: 'bg-[#FBF6F1] text-[#7A5E52] border-[#E7D2C0]',
+  };
   return (
-    <Comp
-      data-slot="badge"
-      className={cn(badgeVariants({ variant }), className)}
-      {...props}
-    />
+    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border tracking-wide uppercase ${map[variant]} ${className}`}>
+      {children}
+    </span>
   );
 }
-
-export { Badge, badgeVariants };
